@@ -787,7 +787,7 @@ func (l lokiStack) update(oc *exutil.CLI, template string, patches ...string) {
 		}
 		err = oc.AsAdmin().WithoutNamespace().Run("apply").Args("-f", file, "-n", l.namespace).Execute()
 	} else {
-		parameters := []string{"lokistack/" + l.name, "-n", l.namespace, "-p"}
+		parameters := []string{"lokistack/" + l.name, "-n", l.Namespace, "-p"}
 		parameters = append(parameters, patches...)
 		err = oc.AsAdmin().WithoutNamespace().Run("patch").Args(parameters...).Execute()
 	}

@@ -20,6 +20,7 @@ import (
 
 	"github.com/openshift/openshift-logging-e2e-tests/internal/labels"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/lib/clients/aws"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/receivers/elasticsearch"
 	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
 )
 
@@ -610,14 +611,14 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease multi-mode tes
 	g.It("Author:qitang-Medium-65407-ClusterLogForwarder validation for the serviceaccount[Slow][CLO]", g.Label(labels.ComponentCLO, labels.ExecSlow), func() {
 		clfNS := oc.Namespace()
 		compat_otp.By("Deploy ES server")
-		ees := externalES{
-			namespace:  clfNS,
-			version:    "8",
-			serverName: "elasticsearch-server",
-			loggingNS:  clfNS,
+		ees := elasticsearch.ExternalES{
+			Namespace:  clfNS,
+			Version:    "8",
+			ServerName: "elasticsearch-server",
+			LoggingNS:  clfNS,
 		}
-		defer ees.remove(oc)
-		ees.deploy(oc)
+		defer ees.Remove(oc)
+		ees.Deploy(oc)
 
 		logFile := filepath.Join(loggingBaseDir, "generatelog", "container_json_log_template.json")
 		compat_otp.By("create pod to generate logs")
@@ -633,7 +634,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease multi-mode tes
 			templateFile: filepath.Join(loggingBaseDir, "observability.openshift.io_clusterlogforwarder", "elasticsearch.yaml"),
 		}
 		defer clf.delete(oc)
-		clf.create(oc, "ES_URL=http://"+ees.serverName+"."+ees.namespace+".svc:9200", "ES_VERSION="+ees.version, "SERVICE_ACCOUNT_NAME=logcollector", "INPUT_REFS=[\"application\"]")
+		clf.create(oc, "ES_URL=http://"+ees.ServerName+"."+ees.Namespace+".svc:9200", "ES_VERSION="+ees.Version, "SERVICE_ACCOUNT_NAME=logcollector", "INPUT_REFS=[\"application\"]")
 		checkResource(oc, true, false, `ServiceAccount "logcollector" not found`, []string{"clf/" + clf.name, "-n", clf.namespace, "-ojsonpath={.status.conditions[*].message}"})
 
 		ds := resource{
@@ -670,7 +671,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease multi-mode tes
 		checkResource(oc, true, false, "True", []string{"clf/" + clf.name, "-n", clf.namespace, "-ojsonpath={.status.conditions[?(@.reason == \"ValidationSuccess\")].status}"})
 		compat_otp.By("Collector pods should be deployed and logs can be forwarded to external log store")
 		WaitForDaemonsetPodsToBeReady(oc, clf.namespace, clf.name)
-		ees.waitForIndexAppear(oc, "app")
+		ees.WaitForIndexAppear(oc, "app")
 
 		compat_otp.By("Delete the serviceaccount, the collector pods should be removed")
 		err = sa.clear(oc)
@@ -914,26 +915,26 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease must-gather", 
 
 		compat_otp.By("Create external Elasticsearch")
 		esProj := oc.Namespace()
-		ees := externalES{
-			namespace:  esProj,
-			version:    "7",
-			serverName: "elasticsearch-server",
-			httpSSL:    true,
-			userAuth:   true,
-			username:   "user1",
-			password:   getRandomString(),
-			secretName: "ees-75632",
-			loggingNS:  clfNS,
+		ees := elasticsearch.ExternalES{
+			Namespace:  esProj,
+			Version:    "7",
+			ServerName: "elasticsearch-server",
+			HttpSSL:    true,
+			UserAuth:   true,
+			Username:   "user1",
+			Password:   getRandomString(),
+			SecretName: "ees-75632",
+			LoggingNS:  clfNS,
 		}
-		defer ees.remove(oc)
-		ees.deploy(oc)
+		defer ees.Remove(oc)
+		ees.Deploy(oc)
 
 		compat_otp.By("Create CLF to forward to ES")
 		clfES := clusterlogforwarder{
 			name:                      "clf-75632-es",
 			namespace:                 clfNS,
 			templateFile:              filepath.Join(loggingBaseDir, "observability.openshift.io_clusterlogforwarder", "elasticsearch-userauth-https.yaml"),
-			secretName:                ees.secretName,
+			secretName:                ees.SecretName,
 			waitForPodReady:           false,
 			collectApplicationLogs:    true,
 			collectAuditLogs:          true,
@@ -941,7 +942,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease must-gather", 
 			serviceAccountName:        "test-clf-" + getRandomString(),
 		}
 		defer clfES.delete(oc)
-		clfES.create(oc, "ES_URL=https://"+ees.serverName+"."+esProj+".svc:9200", "ES_VERSION="+ees.version)
+		clfES.create(oc, "ES_URL=https://"+ees.ServerName+"."+esProj+".svc:9200", "ES_VERSION="+ees.Version)
 
 		compat_otp.By("deploy lokistack")
 		lokiStackTemplate := filepath.Join(loggingBaseDir, "lokistack", "lokistack-simple.yaml")
@@ -1518,15 +1519,15 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 	g.It("Author:qitang-High-85411-NetworkPolicy for ClusterLogForwarder elasticsearch output.[CLO]", g.Label(labels.ComponentCLO), func() {
 		compat_otp.By("Create external Elasticsearch instance")
 		esProj := oc.Namespace()
-		ees := externalES{
-			namespace:  esProj,
-			version:    "8",
-			serverName: "elasticsearch-server",
-			httpSSL:    false,
-			loggingNS:  esProj,
+		ees := elasticsearch.ExternalES{
+			Namespace:  esProj,
+			Version:    "8",
+			ServerName: "elasticsearch-server",
+			HttpSSL:    false,
+			LoggingNS:  esProj,
 		}
-		defer ees.remove(oc)
-		ees.deploy(oc)
+		defer ees.Remove(oc)
+		ees.Deploy(oc)
 
 		compat_otp.By("Create project for app logs and deploy the log generator app")
 		oc.SetupProject()
@@ -1548,14 +1549,14 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 			enableMonitoring:          true,
 		}
 		defer clf.delete(oc)
-		clf.create(oc, "ES_URL=http://"+getRouteAddress(oc, ees.namespace, ees.serverName), "ES_VERSION="+ees.version, "INDEX=logging-85411.{.log_type||\"none-typed-logs\"}-write", `COLLECTOR={"networkPolicy": {"ruleSet": "RestrictIngressEgress"}}`)
+		clf.create(oc, "ES_URL=http://"+getRouteAddress(oc, ees.Namespace, ees.ServerName), "ES_VERSION="+ees.Version, "INDEX=logging-85411.{.log_type||\"none-typed-logs\"}-write", `COLLECTOR={"networkPolicy": {"ruleSet": "RestrictIngressEgress"}}`)
 		clf.checkNetworkPolicy(oc)
 		o.Expect(clf.validateNetworkPolicy(oc, "RestrictIngressEgress", []Port{{Port: "80", Protocol: "TCP"}}, nil)).NotTo(o.HaveOccurred())
 
 		compat_otp.By("Check logs in ES")
-		ees.waitForIndexAppear(oc, "logging-85411.application-write")
-		ees.waitForIndexAppear(oc, "logging-85411.infrastructure-write")
-		ees.waitForIndexAppear(oc, "logging-85411.audit-write")
+		ees.WaitForIndexAppear(oc, "logging-85411.application-write")
+		ees.WaitForIndexAppear(oc, "logging-85411.infrastructure-write")
+		ees.WaitForIndexAppear(oc, "logging-85411.audit-write")
 
 		g.By("check metrics exposed by collector")
 		promToken := getSAToken(oc, "prometheus-k8s", "openshift-monitoring")
