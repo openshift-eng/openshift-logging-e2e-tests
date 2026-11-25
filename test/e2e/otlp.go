@@ -99,7 +99,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease Otlp output te
 		}
 		defer clf.delete(oc)
 		clf.create(oc, "URL="+svc)
-		// exclude logs from  project otel.namespace because the OTEL collector writes received logs to stdout
+		// exclude logs from  project otel.Namespace because the OTEL collector writes received logs to stdout
 		patch := `[{"op": "add", "path": "/spec/inputs", "value": [{"name": "new-app", "type": "application", "application": {"excludes": [{"namespace":"` + otel.namespace + `"}]}}]},{"op": "replace", "path": "/spec/pipelines/0/inputRefs", "value": ["new-app", "infrastructure", "audit"]}]`
 		clf.update(oc, "", patch, "--type=json")
 		clf.waitForCollectorPodsReady(oc)
