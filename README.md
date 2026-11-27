@@ -76,16 +76,13 @@ The extension registers seven named suites:
 
 | Suite | What it runs |
 |-------|-------------|
-| `openshift-logging-e2e-tests/conformance/parallel` | `[Level0]` tests that are not `[Serial]` or `[Disruptive]` |
-| `openshift-logging-e2e-tests/conformance/serial` | `[Level0]` + `[Serial]` tests |
 | `openshift-logging-e2e-tests/cluster-logging-operator` | `[PreMerge]` + `[CLO]` tests that are not `[Disruptive]` |
 | `openshift-logging-e2e-tests/loki-operator` | `[PreMerge]` + `[LokiOperator]` tests that are not `[Disruptive]` |
+| `openshift-logging-e2e-tests/cluster-logging-operator/all` | All non-disruptive `[CLO]` tests except `Longduration` |
+| `openshift-logging-e2e-tests/loki-operator/all` | All non-disruptive `[LokiOperator]` tests except `Longduration` |
 | `openshift-logging-e2e-tests/disruptive` | `[Disruptive]` tests |
 | `openshift-logging-e2e-tests/non-disruptive` | All tests that are not `[Disruptive]` |
 | `openshift-logging-e2e-tests/all` | Every test in the extension |
-
-The conformance suites are children of `openshift/conformance/parallel` and `openshift/conformance/serial` respectively,
-so they are automatically included in OpenShift CI full-suite runs.
 
 ## Running tests
 
@@ -142,8 +139,8 @@ If `openshift-tests` is available (e.g. in CI), you can run entire suites:
 ```bash
 export KUBECONFIG=/path/to/kubeconfig
 
-# Run the parallel conformance suite
-openshift-tests run openshift-logging-e2e-tests/conformance/parallel \
+# Run the non-disruptive suite
+openshift-tests run openshift-logging-e2e-tests/non-disruptive \
   --provider '{"type":"aws"}' \
   -o /tmp/e2e.log \
   --junit-dir /tmp/junit/ \
@@ -233,7 +230,6 @@ The Tekton pipelines that run the suites on the FBC builds of ART are in [konflu
 All tests follow the OTE annotation conventions:
 
 - `[sig-openshift-logging]` — SIG ownership label
-- `[Level0]` — smoke / must-pass tests included in conformance suites
 - `[PreMerge]` — candidate regression test selected for operator PR CI
 - `[CLO]` — test exercises cluster-logging-operator behavior
 - `[LokiOperator]` — test exercises loki-operator behavior
