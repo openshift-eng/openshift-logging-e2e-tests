@@ -22,6 +22,10 @@ const (
 
 	// Release Labels
 
+	ReleaseLogging60 = "6.0"
+	ReleaseLogging62 = "6.2"
+	ReleaseLogging65 = "6.5"
+	ReleaseLogging66 = "6.6"
 	ReleaseLogging67 = "6.7"
 
 	// Collector Feature Labels
