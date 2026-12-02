@@ -2301,16 +2301,28 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			bearerToken := getSAToken(oc, "default", oc.Namespace())
 			route := "https://" + getRouteAddress(oc, ls.namespace, ls.name)
 			lc := newLokiClient(route).withToken(bearerToken).retry(5)
-			appRules, err := lc.queryRules("application", appProj)
-			o.Expect(err).NotTo(o.HaveOccurred())
+			var appRules, infraRules []byte
+			err = wait.PollUntilContextTimeout(context.Background(), queryPollInterval, queryErrorTimeout, true, func(context.Context) (done bool, err error) {
+				// the gateway can cache a 403 for up to 60s after the cluster-admin role is granted
+				appRules, err = lc.queryRules("application", appProj)
+				if err != nil {
+					e2e.Logf("query failed, try next round: %v", err)
+					return false, nil
+				}
+				infraRules, err = lc.queryRules("infrastructure", loNS)
+				if err != nil {
+					e2e.Logf("query failed, try next round: %v", err)
+					return false, nil
+				}
+				return true, nil
+			})
+			compat_otp.AssertWaitPollNoErr(err, "can't query rules from the rules API")
 			matchDataInResponse := []string{"name: MyAppLogVolumeAlert", "alert: MyAppLogVolumeIsHigh", "tenantId: application", "name: HighAppLogsToLoki1m", "record: loki:operator:applogs:rate1m"}
 			for _, matchedData := range matchDataInResponse {
 				if !strings.Contains(string(appRules), matchedData) {
 					g.Fail("Response is missing " + matchedData)
 				}
 			}
-			infraRules, err := lc.queryRules("infrastructure", loNS)
-			o.Expect(err).NotTo(o.HaveOccurred())
 			matchDataInResponse = []string{"name: LokiOperatorLogsHigh", "alert: LokiOperatorLogsAreHigh", "tenantId: infrastructure", "name: LokiOperatorLogsAreHigh1m", "record: loki:operator:infralogs:rate1m"}
 			for _, matchedData := range matchDataInResponse {
 				if !strings.Contains(string(infraRules), matchedData) {
@@ -3430,8 +3442,17 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease Loki Fine grai
 
 		g.By("Validate user can access logs and rules of owned namespace after RBAC is created - Success flow")
 		lc.waitForLogsAppearByProject("application", appProj)
-		appRules, err := lc.queryRules("application", appProj)
-		o.Expect(err).NotTo(o.HaveOccurred())
+		var appRules []byte
+		err = wait.PollUntilContextTimeout(context.Background(), queryPollInterval, queryErrorTimeout, true, func(context.Context) (done bool, err error) {
+			// the gateway can cache the 403 from the preceding negative check for up to 60s
+			appRules, err = lc.queryRules("application", appProj)
+			if err != nil {
+				e2e.Logf("query failed, try next round: %v", err)
+				return false, nil
+			}
+			return true, nil
+		})
+		compat_otp.AssertWaitPollNoErr(err, "can't query rules from the rules API")
 		matchDataInResponse := []string{"name: MyAppLogVolumeAlert", "alert: MyAppLogVolumeIsHigh", "tenantId: application"}
 		for _, matchedData := range matchDataInResponse {
 			if !strings.Contains(string(appRules), matchedData) {
