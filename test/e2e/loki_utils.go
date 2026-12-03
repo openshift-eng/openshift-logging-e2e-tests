@@ -34,8 +34,10 @@ import (
 	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
 )
 
-type AWSClientConfig = clientsaws.ClientConfig
-type s3VPCEndpoint = clientsaws.S3VPCEndpoint
+type (
+	AWSClientConfig = clientsaws.ClientConfig
+	s3VPCEndpoint   = clientsaws.S3VPCEndpoint
+)
 
 func getMinIOCreds(oc *exutil.CLI, ns string) AWSClientConfig {
 	dirname := "/tmp/" + oc.Namespace() + "-creds"
@@ -559,12 +561,12 @@ func getStorageType(oc *exutil.CLI) string {
 
 // lokiStack contains the configurations of loki stack
 type lokiStack struct {
-	name          string // lokiStack name
-	namespace     string // lokiStack namespace
-	tSize         string // size
-	storageType   string // the backend storage type, currently support s3, gcs, azure, swift, ODF and minIO
-	storageSecret string // the secret name for loki to use to connect to backend storage
-	storageClass  string // storage class name
+	name           string // lokiStack name
+	namespace      string // lokiStack namespace
+	tSize          string // size
+	storageType    string // the backend storage type, currently support s3, gcs, azure, swift, ODF and minIO
+	storageSecret  string // the secret name for loki to use to connect to backend storage
+	storageClass   string // storage class name
 	bucketName     string // the butcket or the container name where loki stores it's data in
 	template       string // the file used to create the loki stack
 	customEndpoint string // optional custom S3 endpoint URL, e.g. a VPC interface endpoint

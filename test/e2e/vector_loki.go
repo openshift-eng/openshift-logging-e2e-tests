@@ -5465,7 +5465,6 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease - LokiStack S3
 	})
 
 	g.It("Author:kbharti-High-LOG-9951-Validate logs can be sent to AWS S3 bucket using VPC endpoint[Serial][LokiOperator]", g.Label(labels.ComponentLokiOperator, labels.ExecSerial, labels.ReleaseLogging67, labels.Jira("LOG-9951")), func() {
-
 		compat_otp.By("Create S3 VPC interface endpoint in the cluster VPC")
 		infraName := getInfrastructureName(oc)
 		vpcEndpoint := s3VPCEndpoint{InfraName: infraName}
