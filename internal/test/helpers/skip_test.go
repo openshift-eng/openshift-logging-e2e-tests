@@ -1,56 +1,41 @@
 package helpers
 
 import (
+	"fmt"
 	"os"
-	"testing"
+
+	"k8s.io/apimachinery/pkg/util/version"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
 
-var _ = Describe("SkipIfLoggingVersionLessThan", func() {
-	const minVersion = "6.7"
+var knownVersions = []string{"6.0", "6.2", "6.5", "6.6", "6.7"}
 
+var _ = Describe("LoggingVersionAtLeast", func() {
 	BeforeEach(func() {
-		DeferCleanup(os.Unsetenv, envloggingTestVersion)
-	})
-
-	DescribeTable("version comparison against minimum 6.7",
-		func(envValue string, expectSkip bool) {
-			os.Setenv(envloggingTestVersion, envValue)
-			if expectSkip {
-				Expect(func() { SkipIfLoggingVersionLessThan(minVersion) }).To(Panic())
+		original, wasSet := os.LookupEnv(envloggingTestVersion)
+		DeferCleanup(func() {
+			if wasSet {
+				os.Setenv(envloggingTestVersion, original)
 			} else {
-				Expect(func() { SkipIfLoggingVersionLessThan(minVersion) }).NotTo(Panic())
-			}
-		},
-		Entry("equal version is not skipped", "6.7", false),
-		Entry("older version is skipped", "6.5", true),
-	)
-})
-
-func TestLoggingVersionAtLeast(t *testing.T) {
-	tests := []struct {
-		name  string
-		env   string
-		isSet bool
-		want  bool
-	}{
-		{name: "equal version", env: "6.7", isSet: true, want: true},
-		{name: "newer version", env: "6.8", isSet: true, want: true},
-		{name: "older version", env: "6.6", isSet: true, want: false},
-		{name: "unset is treated as latest", want: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// t.Setenv restores the original value; unset the variable for the "unset" case.
-			t.Setenv(envloggingTestVersion, tt.env)
-			if !tt.isSet {
 				os.Unsetenv(envloggingTestVersion)
 			}
-			if got := LoggingVersionAtLeast("6.7"); got != tt.want {
-				t.Errorf("LoggingVersionAtLeast(\"6.7\") with %s=%q = %v, want %v", envloggingTestVersion, tt.env, got, tt.want)
-			}
 		})
+	})
+
+	It("unset LOGGING_TEST_VERSION is treated as latest", func() {
+		os.Unsetenv(envloggingTestVersion)
+		Expect(LoggingVersionAtLeast(knownVersions[len(knownVersions)-1])).To(BeTrue())
+	})
+
+	for _, minVer := range knownVersions {
+		for _, envVer := range knownVersions {
+			expected := !version.MustParseGeneric(envVer).LessThan(version.MustParseGeneric(minVer))
+			It(fmt.Sprintf("LOGGING_TEST_VERSION=%s min=%s returns %v", envVer, minVer, expected), func() {
+				os.Setenv(envloggingTestVersion, envVer)
+				Expect(LoggingVersionAtLeast(minVer)).To(Equal(expected))
+			})
+		}
 	}
-}
+})
