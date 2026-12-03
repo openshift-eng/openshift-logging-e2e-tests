@@ -5421,3 +5421,120 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease - LokiStack Ne
 		ls.verifyLokiStackNetworkPolicies(oc)
 	})
 })
+
+var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease - LokiStack S3 VPC Endpoint", func() {
+	defer g.GinkgoRecover()
+
+	var (
+		oc             = exutil.NewCLIWithoutNamespace("lokistack-s3-vpc")
+		loggingBaseDir string
+		sc             string
+	)
+
+	g.BeforeEach(func() {
+		helpers.SkipIfLoggingVersionLessThan(labels.ReleaseLogging67)
+
+		if compat_otp.CheckPlatform(oc) != "aws" || compat_otp.IsWorkloadIdentityCluster(oc) {
+			g.Skip("This test only runs on non-STS/WIF AWS clusters")
+		}
+
+		sc, _ = getStorageClassName(oc)
+		if len(sc) == 0 {
+			g.Skip("The cluster doesn't have a storage class for this test!")
+		}
+
+		loggingBaseDir = testdata.FixturePath("logging")
+		subTemplate := filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml")
+		CLO := SubscriptionObjects{
+			OperatorName:  "cluster-logging-operator",
+			Namespace:     cloNS,
+			PackageName:   "cluster-logging",
+			Subscription:  subTemplate,
+			OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
+		}
+		LO := SubscriptionObjects{
+			OperatorName:  "loki-operator-controller-manager",
+			Namespace:     loNS,
+			PackageName:   "loki-operator",
+			Subscription:  subTemplate,
+			OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
+		}
+		compat_otp.By("deploy CLO and LO")
+		CLO.SubscribeOperator(oc)
+		LO.SubscribeOperator(oc)
+	})
+
+	g.It("Author:kbharti-High-LOG-9951-Validate logs can be sent to AWS S3 bucket using VPC endpoint[Serial][LokiOperator]", g.Label(labels.ComponentLokiOperator, labels.ExecSerial, labels.ReleaseLogging67, labels.Jira("LOG-9951")), func() {
+		compat_otp.By("Create S3 VPC interface endpoint in the cluster VPC")
+		infraName := getInfrastructureName(oc)
+		vpcEndpoint := s3VPCEndpoint{InfraName: infraName}
+		err := vpcEndpoint.Setup(oc)
+		defer vpcEndpoint.Cleanup()
+		o.Expect(err).NotTo(o.HaveOccurred())
+
+		compat_otp.By("Create an application to generate logs")
+		jsonLogFile := filepath.Join(loggingBaseDir, "generatelog", "container_json_log_template.json")
+		oc.SetupProject()
+		appProj := oc.Namespace()
+		err = oc.WithoutNamespace().Run("new-app").Args("-n", appProj, "-f", jsonLogFile).Execute()
+		o.Expect(err).NotTo(o.HaveOccurred())
+
+		ls := lokiStack{
+			template:       filepath.Join(loggingBaseDir, "lokistack", "lokistack-simple.yaml"),
+			name:           "lokistack-log9951",
+			namespace:      loggingNS,
+			tSize:          "1x.demo",
+			storageType:    "s3",
+			storageSecret:  "storage-secret-log9951",
+			storageClass:   sc,
+			bucketName:     "logging-loki-vpc-" + infraName,
+			customEndpoint: vpcEndpoint.URL,
+		}
+		defer ls.removeObjectStorage(oc)
+		err = ls.prepareResourcesForLokiStack(oc)
+		o.Expect(err).NotTo(o.HaveOccurred())
+
+		compat_otp.By("Deploy LokiStack with VPC endpoint secret")
+		defer ls.removeLokiStack(oc)
+		err = ls.deployLokiStack(oc)
+		o.Expect(err).NotTo(o.HaveOccurred())
+		ls.waitForLokiStackToBeReady(oc)
+
+		compat_otp.By("Create CLF to forward logs to LokiStack")
+		clf := clusterlogforwarder{
+			name:                      "instance-log9951",
+			namespace:                 loggingNS,
+			serviceAccountName:        "logcollector-log9951",
+			templateFile:              filepath.Join(loggingBaseDir, "observability.openshift.io_clusterlogforwarder", "lokistack.yaml"),
+			secretName:                "lokistack-secret-log9951",
+			collectApplicationLogs:    true,
+			collectAuditLogs:          true,
+			collectInfrastructureLogs: true,
+			waitForPodReady:           true,
+		}
+		clf.createServiceAccount(oc)
+		defer removeClusterRoleFromServiceAccount(oc, clf.namespace, clf.serviceAccountName, "logging-collector-logs-writer")
+		err = addClusterRoleToServiceAccount(oc, clf.namespace, clf.serviceAccountName, "logging-collector-logs-writer")
+		o.Expect(err).NotTo(o.HaveOccurred())
+		defer resource{"secret", clf.secretName, clf.namespace}.clear(oc)
+		ls.createSecretFromGateway(oc, clf.secretName, clf.namespace, "")
+		defer clf.delete(oc)
+		clf.create(oc, "LOKISTACK_NAME="+ls.name, "LOKISTACK_NAMESPACE="+ls.namespace)
+
+		compat_otp.By("Verify logs are forwarded to LokiStack via VPC endpoint")
+		defer removeClusterRoleFromServiceAccount(oc, oc.Namespace(), "default", "cluster-admin")
+		err = addClusterRoleToServiceAccount(oc, oc.Namespace(), "default", "cluster-admin")
+		o.Expect(err).NotTo(o.HaveOccurred())
+		bearerToken := getSAToken(oc, "default", oc.Namespace())
+		route := "https://" + getRouteAddress(oc, ls.namespace, ls.name)
+		lc := newLokiClient(route).withToken(bearerToken).retry(5)
+		for _, logType := range []string{"application", "infrastructure", "audit"} {
+			lc.waitForLogsAppearByKey(logType, "openshift_log_type", logType)
+			e2e.Logf("Logs found for tenant %s", logType)
+		}
+
+		compat_otp.By("Validate logs are present in S3 bucket via VPC endpoint")
+		ls.shutdownLokiStackToFlushStorage(oc)
+		ls.validateExternalObjectStorageForLogs(oc, []string{"application", "audit", "infrastructure"})
+	})
+})
