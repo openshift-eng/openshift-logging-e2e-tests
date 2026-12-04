@@ -229,7 +229,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease loki-operator 
 		err := ls.prepareResourcesForLokiStack(oc)
 		o.Expect(err).NotTo(o.HaveOccurred())
 
-		// Patch to remove region from Loki Operator subscription (default case)
+		// Patch to Remove region from Loki Operator subscription (default case)
 		removeRegion := `[
 				{
 				  "op": "remove",

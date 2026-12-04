@@ -195,7 +195,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			secretName := "secret-for-kafka-52420"
 			oc.NotShowInfo().AsAdmin().WithoutNamespace().Run("create").Args("secret", "generic", secretName, "-n", clf.namespace, "--from-literal=username="+amqi.user, "--from-literal=password="+amqi.password, "--from-literal=ca-bundle.crt="+amqi.routeCA).Execute()
 			// To reduce the logs collected, we only collect app logs from appProj
-			// Note: all sasl and tls data are from secret clf-to-amq with fix name -- user,password,ca
+			// Note: all sasl and tls data are from secret clf-to-amq with fix name -- user,Password,ca
 			clf.create(oc, "URL=tls://"+amqi.route+"/"+topicName, "SECRET_NAME="+secretName, "NAMESPACE_PATTERN="+appProj)
 
 			g.By("verifiy the data are sent to kafka")

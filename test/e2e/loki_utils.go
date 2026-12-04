@@ -776,7 +776,7 @@ func (l lokiStack) waitForLokiStackToBeReady(oc *exutil.CLI) {
 func (l lokiStack) update(oc *exutil.CLI, template string, patches ...string) {
 	var err error
 	if template != "" {
-		parameters := []string{"-f", template, "-p", "NAME=" + l.name, "NAMESPACE=" + l.namespace}
+		parameters := []string{"-f", template, "-p", "NAME=" + l.name, "NAMESPACE=" + l.Namespace}
 		if len(patches) > 0 {
 			parameters = append(parameters, patches...)
 		}
@@ -785,9 +785,9 @@ func (l lokiStack) update(oc *exutil.CLI, template string, patches ...string) {
 		if processErr != nil {
 			e2e.Failf("error processing file: %v", processErr)
 		}
-		err = oc.AsAdmin().WithoutNamespace().Run("apply").Args("-f", file, "-n", l.namespace).Execute()
+		err = oc.AsAdmin().WithoutNamespace().Run("apply").Args("-f", file, "-n", l.Namespace).Execute()
 	} else {
-		parameters := []string{"lokistack/" + l.name, "-n", l.namespace, "-p"}
+		parameters := []string{"lokistack/" + l.name, "-n", l.Namespace, "-p"}
 		parameters = append(parameters, patches...)
 		err = oc.AsAdmin().WithoutNamespace().Run("patch").Args(parameters...).Execute()
 	}
@@ -1424,7 +1424,7 @@ func (l externalLoki) remove(oc *exutil.CLI) {
 }
 
 func deployMinIO(oc *exutil.CLI) {
-	// create namespace
+	// create Namespace
 	_, err := oc.AdminKubeClient().CoreV1().Namespaces().Get(context.Background(), minioNS, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {
 		err = oc.AsAdmin().WithoutNamespace().Run("create").Args("namespace", minioNS).Execute()
