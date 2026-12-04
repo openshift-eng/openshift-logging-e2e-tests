@@ -862,8 +862,8 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			compat_otp.By("check data in lokistack, only infra container logs are collected")
 
 			// check vector.toml, logs from logging infra pods should be excluded
-			searchString := `include_paths_glob_patterns = ["/var/log/pods/default_*/*/*.log", "/var/log/pods/kube*_*/*/*.log", "/var/log/pods/openshift*_*/*/*.log"]
-exclude_paths_glob_patterns = ["/var/log/pods/*/*/*.gz", "/var/log/pods/*/*/*.log.*", "/var/log/pods/*/*/*.tmp", "/var/log/pods/openshift-logging_*/gateway/*.log", "/var/log/pods/openshift-logging_*/loki*/*.log", "/var/log/pods/openshift-logging_*/opa/*.log", "/var/log/pods/openshift-logging_elasticsearch-*/*/*.log", "/var/log/pods/openshift-logging_kibana-*/*/*.log", "/var/log/pods/openshift-logging_logfilesmetricexporter-*/*/*.log"]`
+			searchString := `include_paths_glob_patterns = ["/var/log/pods/default_*/*/*", "/var/log/pods/kube*_*/*/*", "/var/log/pods/openshift*_*/*/*"]
+exclude_paths_glob_patterns = ["/var/log/pods/*/*/*.tmp", "/var/log/pods/openshift-logging_*/gateway/*", "/var/log/pods/openshift-logging_*/loki*/*", "/var/log/pods/openshift-logging_*/opa/*", "/var/log/pods/openshift-logging_elasticsearch-*/*/*", "/var/log/pods/openshift-logging_kibana-*/*/*", "/var/log/pods/openshift-logging_logfilesmetricexporter-*/*/*"]`
 			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchString)
 			o.Expect(err).NotTo(o.HaveOccurred())
 			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in vector.toml", searchString)
