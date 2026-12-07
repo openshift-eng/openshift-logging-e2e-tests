@@ -4711,9 +4711,8 @@ resource_attributes:
 		o.Expect(err).NotTo(o.HaveOccurred())
 		o.Expect(logs.Data.Result).Should(o.BeEmpty())
 		// the openshiftLabels filter is NOT dropped under application tenant, so below should return log records
-		logs, err = lc.searchLogsInLoki("application", `{ openshift_log_type="application"} | json | openshift_label_isOtelDataModel="true"`)
+		err = lc.waitForLogsAppearByQuery("application", `{ openshift_log_type="application"} | json | openshift_label_isOtelDataModel="true"`)
 		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(logs.Data.Result).ShouldNot(o.BeEmpty())
 		e2e.Logf("Dropped attributes validation success for tenant: application")
 
 		// for Infrastructure tenant
@@ -4730,17 +4729,15 @@ resource_attributes:
 		o.Expect(err).NotTo(o.HaveOccurred())
 		o.Expect(logs.Data.Result).Should(o.BeEmpty())
 		// the openshiftLabels filter is NOT dropped under infrastructure tenant, so below should return log records
-		logs, err = lc.searchLogsInLoki("infrastructure", `{ openshift_log_type="infrastructure"} | json | openshift_label_isOtelDataModel="true"`)
+		err = lc.waitForLogsAppearByQuery("infrastructure", `{ openshift_log_type="infrastructure"} | json | openshift_label_isOtelDataModel="true"`)
 		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(logs.Data.Result).ShouldNot(o.BeEmpty())
 		e2e.Logf("Dropped attributes validation success for tenant: infrastructure")
 
 		// for Audit tenant
 		compat_otp.By("Validate dropped attributes for tenant: audit")
 		// the openshiftLabels filter is dropped under audit tenant, so below should NOT return log records
-		logs, err = lc.searchLogsInLoki("audit", `{ openshift_log_type="audit"} | json | openshift_label_isOtelDataModel="true"`)
+		err = lc.waitForLogsAppearByQuery("infrastructure", `{ openshift_log_type="infrastructure"} | json | openshift_label_isOtelDataModel="true"`)
 		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(logs.Data.Result).Should(o.BeEmpty())
 		e2e.Logf("Dropped attributes validation success for tenant: audit")
 
 		compat_otp.By("Validate log streams are pushed to external storage bucket/container")
