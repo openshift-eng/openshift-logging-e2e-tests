@@ -861,12 +861,26 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			time.Sleep(3 * time.Minute)
 			compat_otp.By("check data in lokistack, only infra container logs are collected")
 
-			// check vector.toml, logs from logging infra pods should be excluded
-			searchString := `include_paths_glob_patterns = ["/var/log/pods/default_*/*/*", "/var/log/pods/kube*_*/*/*", "/var/log/pods/openshift*_*/*/*"]
-exclude_paths_glob_patterns = ["/var/log/pods/*/*/*.tmp", "/var/log/pods/openshift-logging_*/gateway/*", "/var/log/pods/openshift-logging_*/loki*/*", "/var/log/pods/openshift-logging_*/opa/*", "/var/log/pods/openshift-logging_elasticsearch-*/*/*", "/var/log/pods/openshift-logging_kibana-*/*/*", "/var/log/pods/openshift-logging_logfilesmetricexporter-*/*/*"]`
-			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchString)
+			// check the collector configuration, logs from logging infra pods should be excluded.
+			// The lists must match the generated YAML exactly: block-sequence items are
+			// emitted at the same indent as their key, in the original array order.
+			searchStrings := []string{
+				`    include_paths_glob_patterns:
+    - /var/log/pods/default_*/*/*
+    - /var/log/pods/kube*_*/*/*
+    - /var/log/pods/openshift*_*/*/*`,
+				`    exclude_paths_glob_patterns:
+    - /var/log/pods/*/*/*.tmp
+    - /var/log/pods/openshift-logging_*/gateway/*
+    - /var/log/pods/openshift-logging_*/loki*/*
+    - /var/log/pods/openshift-logging_*/opa/*
+    - /var/log/pods/openshift-logging_elasticsearch-*/*/*
+    - /var/log/pods/openshift-logging_kibana-*/*/*
+    - /var/log/pods/openshift-logging_logfilesmetricexporter-*/*/*`,
+			}
+			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchStrings...)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in vector.toml", searchString)
+			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in the collector configuration", searchStrings)
 
 			re = lc.queryRangeWithRetry("infrastructure", `{ log_type="infrastructure", kubernetes_namespace_name=~".+" }`, 30, 2*time.Minute, true)
 			o.Expect(re.Data.Result).ShouldNot(o.BeEmpty())
@@ -1299,13 +1313,12 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 
 			compat_otp.By("Check configurations in collector pods")
 			expectedConfigs := []string{
-				`compression = "snappy"`,
-				`[sinks.output_loki_server.batch]
-max_bytes = 10000000`,
-				`[sinks.output_loki_server.buffer]
-type = "disk"
-when_full = "block"
-max_size = 268435488`,
+				`compression: snappy`,
+				`  output_loki_server:`,
+				`max_bytes: 10000000`,
+				`type: disk`,
+				`when_full: block`,
+				`max_size: 268435488`,
 			}
 			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", expectedConfigs...)
 			o.Expect(err).NotTo(o.HaveOccurred())
@@ -1473,12 +1486,14 @@ max_size = 268435488`,
 			clf.waitForCollectorPodsReady(oc)
 
 			compat_otp.By("The Loki sink in Vector config must use the Custom tlsSecurityProfile with ciphersuite TLS_AES_128_CCM_SHA256")
-			searchString := `[sinks.output_loki_server.tls]
-min_tls_version = "VersionTLS13"
-ciphersuites = "TLS_AES_128_CCM_SHA256"`
-			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchString)
+			searchStrings := []string{
+				`  output_loki_server:`,
+				`min_tls_version: VersionTLS13`,
+				`ciphersuites: TLS_AES_128_CCM_SHA256`,
+			}
+			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchStrings...)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in vector.toml", searchString)
+			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in the collector configuration", searchStrings)
 
 			compat_otp.By("Check for errors in collector pod logs.")
 			err = wait.PollUntilContextTimeout(context.Background(), 30*time.Second, 3*time.Minute, true, func(context.Context) (done bool, err error) {
@@ -1507,12 +1522,14 @@ ciphersuites = "TLS_AES_128_CCM_SHA256"`
 			WaitForDaemonsetPodsToBeReady(oc, clf.namespace, clf.name)
 
 			compat_otp.By("The Loki sink in Vector config must use the Custom tlsSecurityProfile with ciphersuite TLS_CHACHA20_POLY1305_SHA256")
-			searchString = `[sinks.output_loki_server.tls]
-min_tls_version = "VersionTLS13"
-ciphersuites = "TLS_CHACHA20_POLY1305_SHA256"`
-			result, err = checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchString)
+			searchStrings = []string{
+				`  output_loki_server:`,
+				`min_tls_version: VersionTLS13`,
+				`ciphersuites: TLS_CHACHA20_POLY1305_SHA256`,
+			}
+			result, err = checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchStrings...)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in vector.toml", searchString)
+			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in the collector configuration", searchStrings)
 
 			compat_otp.By("Check for errors in collector pod logs.")
 			err = wait.PollUntilContextTimeout(context.Background(), 30*time.Second, 3*time.Minute, true, func(context.Context) (done bool, err error) {
@@ -1571,12 +1588,14 @@ ciphersuites = "TLS_CHACHA20_POLY1305_SHA256"`
 			clf.create(oc, "LOKI_URL="+lokiURL, "INPUTREFS="+inputRefs)
 
 			compat_otp.By("The Loki sink in Vector config must use the intermediate tlsSecurityProfile")
-			searchString := `[sinks.output_loki_server.tls]
-min_tls_version = "VersionTLS12"
-ciphersuites = "TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256,ECDHE-ECDSA-AES128-GCM-SHA256,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES256-GCM-SHA384,ECDHE-RSA-AES256-GCM-SHA384,ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,DHE-RSA-AES128-GCM-SHA256,DHE-RSA-AES256-GCM-SHA384"`
-			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchString)
+			searchStrings := []string{
+				`  output_loki_server:`,
+				`min_tls_version: VersionTLS12`,
+				`ciphersuites: TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256,ECDHE-ECDSA-AES128-GCM-SHA256,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES256-GCM-SHA384,ECDHE-RSA-AES256-GCM-SHA384,ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,DHE-RSA-AES128-GCM-SHA256,DHE-RSA-AES256-GCM-SHA384`,
+			}
+			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchStrings...)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in vector.toml", searchString)
+			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in the collector configuration", searchStrings)
 
 			compat_otp.By("Searching for Application Logs in Loki")
 			lc := newLokiClient(lokiURL).withBasicAuth(lokiUsername, lokiPassword).retry(5)
@@ -1607,12 +1626,14 @@ ciphersuites = "TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1
 			o.Expect(err).NotTo(o.HaveOccurred())
 
 			compat_otp.By("The Loki sink in Vector config must use the Modern tlsSecurityProfile")
-			searchString = `[sinks.output_loki_server.tls]
-min_tls_version = "VersionTLS13"
-ciphersuites = "TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256"`
-			result, err = checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchString)
+			searchStrings = []string{
+				`  output_loki_server:`,
+				`min_tls_version: VersionTLS13`,
+				`ciphersuites: TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256`,
+			}
+			result, err = checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchStrings...)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in vector.toml", searchString)
+			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in the collector configuration", searchStrings)
 
 			compat_otp.By("Check for errors in collector pod logs.")
 			e2e.Logf("Wait for a minute before the collector logs are generated.")
@@ -2878,25 +2899,31 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease Flow control t
 		WaitForDaemonsetPodsToBeReady(oc, clf.namespace, clf.name)
 
 		compat_otp.By("check collector pods' configuration")
-		lokiConfig := `[transforms.output_loki_server_throttle]
-type = "throttle"
-inputs = ["pipeline_forward_to_loki_viaq_0"]
-window_secs = 1
-threshold = 20`
-		rsyslogConfig := `[transforms.output_rsyslog_server_throttle]
-type = "throttle"
-inputs = ["pipeline_forward_to_loki_viaq_0"]
-window_secs = 1
-threshold = 30`
-		esConfig := `[transforms.output_elasticsearch_server_throttle]
-type = "throttle"
-inputs = ["pipeline_forward_to_loki_viaq_0"]
-window_secs = 1
-threshold = 10`
+		// Each throttle block assumes the transform holds exactly the keys
+		// inputs/threshold/type/window_secs in sorted order, matching each output's
+		// rate limit.
+		lokiConfig := `  output_loki_server_throttle:
+    inputs:
+    - pipeline_forward_to_loki_viaq_0
+    threshold: 20
+    type: throttle
+    window_secs: 1`
+		rsyslogConfig := `  output_rsyslog_server_throttle:
+    inputs:
+    - pipeline_forward_to_loki_viaq_0
+    threshold: 30
+    type: throttle
+    window_secs: 1`
+		esConfig := `  output_elasticsearch_server_throttle:
+    inputs:
+    - pipeline_forward_to_loki_viaq_0
+    threshold: 10
+    type: throttle
+    window_secs: 1`
 
 		result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", lokiConfig, rsyslogConfig, esConfig)
 		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(result).To(o.BeTrue(), "some of the configuration is not in vector.toml")
+		o.Expect(result).To(o.BeTrue(), "some of the configuration is not in the collector configuration")
 
 		// sleep 3 minutes for the log to be collected
 		time.Sleep(3 * time.Minute)
@@ -5095,20 +5122,21 @@ resource_attributes:
 		lc.waitForLogsAppearByKey("application", "k8s_namespace_name", appProj)
 
 		compat_otp.By("check collector pods' configuration")
+		// batch.max_bytes relies on the default 3Mi maxWrite the operator applies to
+		// Lokistack outputs; the fragment assumes batch directly follows the sink name
+		// (no sink-level key sorts before it) and holds only max_bytes.
 		expectedConfigs := []string{
-			`[sinks.output_lokistack_application]
-type = "opentelemetry"`,
-			`[sinks.output_lokistack_application.batch]
-max_bytes = 3145728`,
-			`[sinks.output_lokistack_audit]
-type = "opentelemetry"`,
-			`[sinks.output_lokistack_audit.batch]
-max_bytes = 3145728`,
-			`[sinks.output_lokistack_infrastructure.batch]
-max_bytes = 3145728`,
-			`[sinks.output_lokistack_infrastructure]
-type = "opentelemetry"`,
-			`max_events = 1`,
+			`  output_lokistack_application:
+    batch:
+      max_bytes: 3145728`,
+			`  output_lokistack_audit:
+    batch:
+      max_bytes: 3145728`,
+			`  output_lokistack_infrastructure:
+    batch:
+      max_bytes: 3145728`,
+			`type: opentelemetry`,
+			`max_events: 1`,
 		}
 		err = waitForCollectorConfiguration(oc, clf.namespace, clf.name+"-config", 2*time.Minute, expectedConfigs...)
 		o.Expect(err).NotTo(o.HaveOccurred())
@@ -5119,26 +5147,31 @@ type = "opentelemetry"`,
 		clf.waitForCollectorPodsReady(oc)
 
 		compat_otp.By("check collector pods' configuration, new configurations should be applied to vector")
+		// The blocks assume batch (only max_bytes) is immediately followed by buffer;
+		// a new sink-level key sorting between them breaks these matches.
 		newConfigs := []string{
-			`[sinks.output_lokistack_application.batch]
-max_bytes = 5242880`,
-			`[sinks.output_lokistack_audit.batch]
-max_bytes = 5242880`,
-			`[sinks.output_lokistack_infrastructure.batch]
-max_bytes = 5242880`,
-			`max_events = 1`,
-			`[sinks.output_lokistack_infrastructure.buffer]
-type = "disk"
-when_full = "block"
-max_size = 268435488`,
-			`[sinks.output_lokistack_application.buffer]
-type = "disk"
-when_full = "block"
-max_size = 268435488`,
-			`[sinks.output_lokistack_audit.buffer]
-type = "disk"
-when_full = "block"
-max_size = 268435488`,
+			`  output_lokistack_application:
+    batch:
+      max_bytes: 5242880
+    buffer:
+      max_size: 268435488
+      type: disk
+      when_full: block`,
+			`  output_lokistack_audit:
+    batch:
+      max_bytes: 5242880
+    buffer:
+      max_size: 268435488
+      type: disk
+      when_full: block`,
+			`  output_lokistack_infrastructure:
+    batch:
+      max_bytes: 5242880
+    buffer:
+      max_size: 268435488
+      type: disk
+      when_full: block`,
+			`max_events: 1`,
 		}
 		err = waitForCollectorConfiguration(oc, clf.namespace, clf.name+"-config", 2*time.Minute, newConfigs...)
 		o.Expect(err).NotTo(o.HaveOccurred())

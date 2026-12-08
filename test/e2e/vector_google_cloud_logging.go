@@ -245,12 +245,14 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease Forward to GCL
 		clf.create(oc, "ID_TYPE=project", "ID_VALUE="+gcl.projectID, "LOG_ID="+gcl.logName, "INPUT_REFS=[\"application\"]")
 
 		compat_otp.By("The Google Cloud sink in Vector config must use the intermediate tlsSecurityProfile")
-		searchString := `[sinks.output_gcp_logging.tls]
-min_tls_version = "VersionTLS12"
-ciphersuites = "TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256,ECDHE-ECDSA-AES128-GCM-SHA256,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES256-GCM-SHA384,ECDHE-RSA-AES256-GCM-SHA384,ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,DHE-RSA-AES128-GCM-SHA256,DHE-RSA-AES256-GCM-SHA384"`
-		result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchString)
+		searchStrings := []string{
+			`  output_gcp_logging:`,
+			`min_tls_version: VersionTLS12`,
+			`ciphersuites: TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256,ECDHE-ECDSA-AES128-GCM-SHA256,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES256-GCM-SHA384,ECDHE-RSA-AES256-GCM-SHA384,ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,DHE-RSA-AES128-GCM-SHA256,DHE-RSA-AES256-GCM-SHA384`,
+		}
+		result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchStrings...)
 		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(result).To(o.BeTrue(), "the configuration %s is not in vector.toml", searchString)
+		o.Expect(result).To(o.BeTrue(), "the configuration %s is not in the collector configuration", searchStrings)
 
 		err = wait.PollUntilContextTimeout(context.Background(), 30*time.Second, 180*time.Second, true, func(context.Context) (done bool, err error) {
 			logs, err := gcl.getLogByType("application")
@@ -275,12 +277,14 @@ ciphersuites = "TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1
 		o.Expect(err).NotTo(o.HaveOccurred())
 
 		compat_otp.By("The Google Cloud sink in Vector config must use the Modern tlsSecurityProfile")
-		searchString = `[sinks.output_gcp_logging.tls]
-min_tls_version = "VersionTLS13"
-ciphersuites = "TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256"`
-		result, err = checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchString)
+		searchStrings = []string{
+			`  output_gcp_logging:`,
+			`min_tls_version: VersionTLS13`,
+			`ciphersuites: TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256`,
+		}
+		result, err = checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchStrings...)
 		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(result).To(o.BeTrue(), "the configuration %s is not in vector.toml", searchString)
+		o.Expect(result).To(o.BeTrue(), "the configuration %s is not in the collector configuration", searchStrings)
 
 		err = wait.PollUntilContextTimeout(context.Background(), 30*time.Second, 180*time.Second, true, func(context.Context) (done bool, err error) {
 			logs, err := gcl.getLogByType("application")

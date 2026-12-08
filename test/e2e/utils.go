@@ -36,6 +36,7 @@ import (
 	e2eoutput "k8s.io/kubernetes/test/e2e/framework/pod/output"
 
 	"github.com/openshift/openshift-logging-e2e-tests/internal/lib/clients/cluster"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/lib/encoding/toml"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/lib/metrics"
 	libhttp "github.com/openshift/openshift-logging-e2e-tests/internal/lib/net/http"
 	librandom "github.com/openshift/openshift-logging-e2e-tests/internal/lib/random"
@@ -2367,18 +2368,24 @@ func checkTLSProfile(oc *exutil.CLI, profile string, algo string, server string,
 	return true
 }
 
-// readCollectorConfiguration returns the vector.toml content of the given
-// collector configmap.
+// readCollectorConfiguration returns the collector configuration of the given
+// collector configmap, in YAML form. Operators up to logging 6.7 store the
+// configuration in the vector.toml key as TOML; newer operators store it in
+// the vector.yaml key. TOML content is converted to YAML so configuration
+// assertions can be written in YAML form regardless of the operator version
+// under test.
 func readCollectorConfiguration(oc *exutil.CLI, ns, cmName string) (string, error) {
 	cm, err := oc.AdminKubeClient().CoreV1().ConfigMaps(ns).Get(context.Background(), cmName, metav1.GetOptions{})
 	if err != nil {
 		return "", err
 	}
-	content, ok := cm.Data["vector.toml"]
-	if !ok {
-		return "", fmt.Errorf("configmap %s/%s does not contain a vector.toml key", ns, cmName)
+	if content, ok := cm.Data["vector.yaml"]; ok {
+		return content, nil
 	}
-	return content, nil
+	if content, ok := cm.Data["vector.toml"]; ok {
+		return toml.ToYAML(content)
+	}
+	return "", fmt.Errorf("configmap %s/%s contains neither a vector.yaml nor a vector.toml key", ns, cmName)
 }
 
 func checkCollectorConfiguration(oc *exutil.CLI, ns, cmName string, searchStrings ...string) (bool, error) {
@@ -2390,7 +2397,7 @@ func checkCollectorConfiguration(oc *exutil.CLI, ns, cmName string, searchString
 	found := true
 	for _, s := range searchStrings {
 		if !strings.Contains(content, s) {
-			e2e.Logf("can't find %s in vector.toml", s)
+			e2e.Logf("can't find %s in the collector configuration", s)
 			found = false
 		}
 	}
@@ -2398,10 +2405,10 @@ func checkCollectorConfiguration(oc *exutil.CLI, ns, cmName string, searchString
 }
 
 // waitForCollectorConfiguration waits until the collector configuration
-// contains all the expected strings. The operator regenerates vector.toml
-// after a CLF update, so a single read can race that update. When the timeout
-// expires, the returned error lists the configurations still missing so the
-// failure is diagnosable from the junit output alone.
+// contains all the expected strings. The operator regenerates the collector
+// configuration after a CLF update, so a single read can race that update.
+// When the timeout expires, the returned error lists the configurations still
+// missing so the failure is diagnosable from the junit output alone.
 func waitForCollectorConfiguration(oc *exutil.CLI, ns, cmName string, timeout time.Duration, searchStrings ...string) error {
 	var missing []string
 	err := wait.PollUntilContextTimeout(context.Background(), 5*time.Second, timeout, true, func(context.Context) (done bool, err error) {
