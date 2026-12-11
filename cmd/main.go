@@ -110,28 +110,6 @@ func main() {
 func registerSuites(ext *e.Extension) {
 	suites := []e.Suite{
 		{
-			Name: "openshift-logging-e2e-tests/conformance/parallel",
-			Parents: []string{
-				"openshift/conformance/parallel",
-			},
-			Description: "Parallel conformance tests (Level0, non-serial, non-disruptive)",
-			Qualifiers: []string{
-				// no test carries a Level0 label yet; the bracket tag stays
-				// name-based until the conformance suites are populated (LOG-10400)
-				et.And(`name.contains("[Level0]")`, labels.Lacks(labels.ExecSerial, labels.ExecDisruptive)),
-			},
-		},
-		{
-			Name: "openshift-logging-e2e-tests/conformance/serial",
-			Parents: []string{
-				"openshift/conformance/serial",
-			},
-			Description: "Serial conformance tests (must run sequentially)",
-			Qualifiers: []string{
-				et.And(`name.contains("[Level0]")`, labels.Has(labels.ExecSerial), labels.Lacks(labels.ExecDisruptive)),
-			},
-		},
-		{
 			Name:        "openshift-logging-e2e-tests/cluster-logging-operator",
 			Description: "PR-gate regression tests for cluster-logging-operator (non-disruptive)",
 			Qualifiers: []string{
