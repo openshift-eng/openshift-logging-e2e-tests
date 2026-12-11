@@ -45,7 +45,7 @@ objects:
             value: -Djava.security.auth.login.config=/etc/kafka-configmap/kafka_server_jaas.conf
           - name: JMX_PORT
             value: "5555"
-          image: quay.io/openshifttest/kafka@sha256:2411662d89dd5700e1fe49aa8be1219843948da90cfe51a1c7a49bcef9d22dab
+          image: quay.io/logging/kafka@sha256:5e2545ea607735e19cbb58f43aa90fc5c25bd959bf27fde0f3b48aceb88d991f
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -127,11 +127,10 @@ objects:
                 fieldPath: metadata.namespace
           - name: ADVERTISE_ADDR
             value: kafka
-          image: quay.io/openshifttest/kafka-initutils@sha256:e73ff7a44b43b85b53849c0459ba32e704540852b885a5c78af9753f86a49d68
+          image: quay.io/logging/kafka-initutils@sha256:8acd03d14841aa0e6a65204f205c6f72bcd25444d0b09941e19e6ba0e0b0909a
           imagePullPolicy: IfNotPresent
           name: init-config
           nodeSelector:
-            kubernetes.io/arch: amd64
             kubernetes.io/os: linux
           securityContext:
             allowPrivilegeEscalation: false
