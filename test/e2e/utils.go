@@ -40,7 +40,7 @@ import (
 	libhttp "github.com/openshift/openshift-logging-e2e-tests/internal/lib/net/http"
 	librandom "github.com/openshift/openshift-logging-e2e-tests/internal/lib/random"
 	libstrings "github.com/openshift/openshift-logging-e2e-tests/internal/lib/strings"
-	"github.com/openshift/openshift-logging-e2e-tests/internal/test/certificates"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/suite/certificates"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/apps/daemonset"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/apps/deployment"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/core/serviceaccount"

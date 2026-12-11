@@ -8,8 +8,8 @@ import (
 
 	g "github.com/openshift-eng/openshift-tests-extension/pkg/ginkgo"
 
-	"github.com/openshift/openshift-logging-e2e-tests/internal/labels"
-	"github.com/openshift/openshift-logging-e2e-tests/internal/specs"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/suite/labels"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/suite/specs"
 
 	// register this module's ginkgo specs, as cmd/main.go does
 	_ "github.com/openshift/openshift-logging-e2e-tests/test/e2e"
@@ -50,7 +50,7 @@ func TestBracketTagsMatchLabels(t *testing.T) {
 			switch {
 			case hasTag && !hasLabel:
 				t.Errorf("%s:\n  name has %s but spec lacks %q; bracket tags and "+
-					"labels must agree (see internal/labels.BracketTags)",
+					"labels must agree (see internal/suite/labels.BracketTags)",
 					spec.Name, tag, label)
 			case hasLabel && !hasTag:
 				t.Errorf("%s:\n  spec has %q but name lacks %s; origin suites still "+

@@ -160,7 +160,7 @@ run-labels: tools build ## Run all tests matching labels (set LABELS="<l1> <l2>.
 
 # Usage: make list-labels [GREP="<substring>"]
 # Lists ginkgo labels in use across all tests (static AST scan, no test run),
-# optionally filtered. Resolves label constants and helpers from internal/labels.
+# optionally filtered. Resolves label constants and helpers from internal/suite/labels.
 .PHONY: list-labels
 list-labels: tools ## List labels in use, optionally filtered (set GREP=<pattern>).
 	@bin/list-labels -grep "$(GREP)"

@@ -20,7 +20,7 @@ import (
 	e2eoutput "k8s.io/kubernetes/test/e2e/framework/pod/output"
 
 	"github.com/openshift/openshift-logging-e2e-tests/internal/lib/random"
-	"github.com/openshift/openshift-logging-e2e-tests/internal/test/certificates"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/suite/certificates"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/apps/deployment"
 	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
