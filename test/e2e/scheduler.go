@@ -29,26 +29,9 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease scheduler", fu
 
 	g.BeforeEach(func() {
 		loggingBaseDir = testdata.FixturePath("logging")
-		CLO := SubscriptionObjects{
-			OperatorName:  "cluster-logging-operator",
-			Namespace:     cloNS,
-			PackageName:   "cluster-logging",
-			Subscription:  filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml"),
-			OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-		}
-
-		LO := SubscriptionObjects{
-			OperatorName:       "loki-operator-controller-manager",
-			Namespace:          loNS,
-			PackageName:        "loki-operator",
-			Subscription:       filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml"),
-			OperatorGroup:      filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-			SkipCaseWhenFailed: true,
-		}
-
 		g.By("Deploy CLO &LO")
-		CLO.SubscribeOperator(oc)
-		LO.SubscribeOperator(oc)
+		DeployClusterLoggingOperator(oc)
+		DeployLokiOperator(oc, OptionSkipCaseWhenFailed)
 		oc.SetupProject()
 	})
 	// port=unknown - no data in BigQuery last 60 days

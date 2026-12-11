@@ -34,15 +34,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			}
 
 			loggingBaseDir = testdata.FixturePath("logging")
-			g.By("deploy CLO")
-			CLO := SubscriptionObjects{
-				OperatorName:  "cluster-logging-operator",
-				Namespace:     cloNS,
-				PackageName:   "cluster-logging",
-				Subscription:  filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml"),
-				OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-			}
-			CLO.SubscribeOperator(oc)
+			DeployClusterLoggingOperator(oc)
 		})
 
 		// port=unknown - no data in BigQuery last 60 days

@@ -12,6 +12,7 @@ import (
 
 	g "github.com/onsi/ginkgo/v2"
 	o "github.com/onsi/gomega"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/types/observability"
 	exutil "github.com/openshift/origin/test/extended/util"
 	compat_otp "github.com/openshift/origin/test/extended/util/compat_otp"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -28,6 +29,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease vector-loki Up
 	var (
 		oc             = exutil.NewCLIWithoutNamespace("logging-loki-upgrade")
 		loggingBaseDir string
+		preCLO, preLO  *SubscriptionObjects
 	)
 
 	g.BeforeEach(func() {
@@ -63,16 +65,8 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease vector-loki Up
 		}
 
 		loggingBaseDir = testdata.FixturePath("logging")
-		clo := SubscriptionObjects{
-			OperatorName: "cluster-logging-operator",
-			Namespace:    cloNS,
-			PackageName:  "cluster-logging",
-		}
-		lo := SubscriptionObjects{
-			OperatorName: "loki-operator-controller-manager",
-			Namespace:    "openshift-operators-redhat",
-			PackageName:  "loki-operator",
-		}
+		clo := DeployClusterLoggingOperator(oc)
+		lo := DeployLokiOperator(oc)
 		g.By("uninstall CLO and LO")
 		clo.uninstallOperator(oc)
 		lo.uninstallOperator(oc)
@@ -95,34 +89,17 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease vector-loki Up
 			g.Skip("LOGGING_TEST_VERSION env var is not set, skipping upgrade test")
 		}
 		g.By(fmt.Sprintf("Subscribe operators to %s channel", targetChannel))
-		source := CatalogSourceObjects{
-			Channel:         targetChannel,
-			SourceName:      "redhat-operators",
-			SourceNamespace: "openshift-marketplace",
+		var DeployAlternateCatalogSource = func(so *SubscriptionObjects) {
+			so.CatalogSource = CatalogSourceObjects{
+				Channel:         targetChannel,
+				SourceName:      "redhat-operators",
+				SourceNamespace: "openshift-marketplace",
+			}
 		}
-		subTemplate := filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml")
-		preCLO := SubscriptionObjects{
-			OperatorName:       "cluster-logging-operator",
-			Namespace:          cloNS,
-			PackageName:        "cluster-logging",
-			Subscription:       subTemplate,
-			OperatorGroup:      filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-			CatalogSource:      source,
-			SkipCaseWhenFailed: true,
-		}
-		preLO := SubscriptionObjects{
-			OperatorName:       "loki-operator-controller-manager",
-			Namespace:          loNS,
-			PackageName:        "loki-operator",
-			Subscription:       subTemplate,
-			OperatorGroup:      filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-			CatalogSource:      source,
-			SkipCaseWhenFailed: true,
-		}
-		defer preCLO.uninstallOperator(oc)
-		preCLO.SubscribeOperator(oc)
-		defer preLO.uninstallOperator(oc)
-		preLO.SubscribeOperator(oc)
+		defer func() { preCLO.uninstallOperator(oc) }()
+		preCLO = DeployClusterLoggingOperator(oc, OptionSkipCaseWhenFailed, DeployAlternateCatalogSource)
+		defer func() { preLO.uninstallOperator(oc) }()
+		preLO = DeployLokiOperator(oc, OptionSkipCaseWhenFailed, DeployAlternateCatalogSource)
 
 		g.By("Deploy lokistack")
 		sc, err := getStorageClassName(oc)
@@ -254,30 +231,19 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease vector-loki Up
 			g.Skip("LOGGING_TEST_VERSION env var is not set, skipping upgrade test")
 		}
 		preSource := CatalogSourceObjects{upgradeFromChannel, "redhat-operators", "openshift-marketplace"}
+		var DeployPreSource = func(so *SubscriptionObjects) {
+			so.CatalogSource = CatalogSourceObjects{
+				Channel:         upgradeFromChannel,
+				SourceName:      "redhat-operators",
+				SourceNamespace: "openshift-marketplace",
+			}
+		}
+
 		g.By(fmt.Sprintf("Subscribe operators to %s channel", preSource.Channel))
-		subTemplate := filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml")
-		preCLO := SubscriptionObjects{
-			OperatorName:       "cluster-logging-operator",
-			Namespace:          cloNS,
-			PackageName:        "cluster-logging",
-			Subscription:       subTemplate,
-			OperatorGroup:      filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-			CatalogSource:      preSource,
-			SkipCaseWhenFailed: true,
-		}
-		preLO := SubscriptionObjects{
-			OperatorName:       "loki-operator-controller-manager",
-			Namespace:          loNS,
-			PackageName:        "loki-operator",
-			Subscription:       subTemplate,
-			OperatorGroup:      filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-			CatalogSource:      preSource,
-			SkipCaseWhenFailed: true,
-		}
-		defer preCLO.uninstallOperator(oc)
-		preCLO.SubscribeOperator(oc)
-		defer preLO.uninstallOperator(oc)
-		preLO.SubscribeOperator(oc)
+		defer func() { preCLO.uninstallOperator(oc) }()
+		preCLO = DeployClusterLoggingOperator(oc, OptionSkipCaseWhenFailed, DeployPreSource)
+		defer func() { preLO.uninstallOperator(oc) }()
+		preLO = DeployLokiOperator(oc, OptionSkipCaseWhenFailed, DeployPreSource)
 
 		g.By("Deploy lokistack")
 		sc, err := getStorageClassName(oc)
@@ -463,23 +429,14 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease OperatorDeploy
 		subDog.SubscribeOperator(oc)
 
 		g.By("Delete cluster-logging operator if exist")
-		sourceQE := CatalogSourceObjects{
-			Channel:         targetChannel,
-			SourceName:      "cluster-logging-operator-registry",
-			SourceNamespace: "openshift-marketplace",
-		}
-		subCLO := SubscriptionObjects{
-			OperatorName:  "cluster-logging-operator",
-			Namespace:     cloNS,
-			PackageName:   "cluster-logging",
-			Subscription:  subTemplate,
-			OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-			CatalogSource: sourceQE,
-		}
-		subCLO.uninstallOperator(oc)
-
-		g.By("deploy cluster-logging operator")
-		subCLO.SubscribeOperator(oc)
+		UninstallOperator(oc, observability.NamespaceClusterLoggingOperator, observability.PackageClusterLogging)
+		DeployClusterLoggingOperator(oc, func(so *SubscriptionObjects) {
+			so.CatalogSource = CatalogSourceObjects{
+				Channel:         targetChannel,
+				SourceName:      "cluster-logging-operator-registry",
+				SourceNamespace: "openshift-marketplace",
+			}
+		})
 	})
 })
 
@@ -492,24 +449,8 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease multi-mode tes
 
 	g.BeforeEach(func() {
 		loggingBaseDir = testdata.FixturePath("logging")
-		subTemplate := filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml")
-		CLO := SubscriptionObjects{
-			OperatorName:  "cluster-logging-operator",
-			Namespace:     cloNS,
-			PackageName:   "cluster-logging",
-			Subscription:  subTemplate,
-			OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-		}
-		LO := SubscriptionObjects{
-			OperatorName:  "loki-operator-controller-manager",
-			Namespace:     loNS,
-			PackageName:   "loki-operator",
-			Subscription:  subTemplate,
-			OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-		}
-		g.By("deploy CLO and LO")
-		CLO.SubscribeOperator(oc)
-		LO.SubscribeOperator(oc)
+		DeployClusterLoggingOperator(oc)
+		DeployLokiOperator(oc)
 		oc.SetupProject()
 	})
 
@@ -810,14 +751,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease rapidast scan"
 	// author anli@redhat.com
 	// port=unknown - no data in BigQuery last 60 days
 	g.It("Author:anli-Critical-75070-clo operator should pass DAST[CLO]", g.Label(labels.ComponentCLO), func() {
-		CLO := SubscriptionObjects{
-			OperatorName:  "cluster-logging-operator",
-			Namespace:     cloNS,
-			PackageName:   "cluster-logging",
-			Subscription:  filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml"),
-			OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-		}
-		CLO.SubscribeOperator(oc)
+		DeployClusterLoggingOperator(oc)
 		oc.SetupProject()
 		proj := oc.Namespace()
 		configFile := filepath.Join(loggingBaseDir, "rapidast/data_rapidastconfig_observability_v1.yaml")
@@ -837,14 +771,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease rapidast scan"
 	// author anli@redhat.com
 	// port=unknown - no data in BigQuery last 60 days
 	g.It("Author:anli-Critical-67424-loki-operator should pass DAST test[LokiOperator]", g.Label(labels.ComponentLokiOperator), func() {
-		LO := SubscriptionObjects{
-			OperatorName:  "loki-operator-controller-manager",
-			Namespace:     loNS,
-			PackageName:   "loki-operator",
-			Subscription:  filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml"),
-			OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-		}
-		LO.SubscribeOperator(oc)
+		DeployLokiOperator(oc)
 		oc.SetupProject()
 		proj := oc.Namespace()
 		configFile := filepath.Join(loggingBaseDir, "rapidast/data_rapidastconfig_loki_v1.yaml")
@@ -872,26 +799,11 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease must-gather", 
 			g.Skip("The cluster doesn't have a storage class for this test!")
 		}
 		loggingBaseDir = testdata.FixturePath("logging")
-		subTemplate := filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml")
-		CLO := SubscriptionObjects{
-			OperatorName:  "cluster-logging-operator",
-			Namespace:     cloNS,
-			PackageName:   "cluster-logging",
-			Subscription:  subTemplate,
-			OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-		}
-		LO := SubscriptionObjects{
-			OperatorName:  "loki-operator-controller-manager",
-			Namespace:     loNS,
-			PackageName:   "loki-operator",
-			Subscription:  subTemplate,
-			OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-		}
 		COO := SubscriptionObjects{
 			OperatorName:  "cluster-observability-operator",
 			Namespace:     "openshift-cluster-observability-operator",
 			PackageName:   "cluster-observability-operator",
-			Subscription:  subTemplate,
+			Subscription:  filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml"),
 			OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
 			CatalogSource: CatalogSourceObjects{
 				SourceName:      "redhat-operators",
@@ -901,8 +813,8 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease must-gather", 
 			OperatorPodLabel: "app.kubernetes.io/name=observability-operator",
 		}
 		compat_otp.By("deploy CLO, LO and COO")
-		CLO.SubscribeOperator(oc)
-		LO.SubscribeOperator(oc)
+		DeployClusterLoggingOperator(oc)
+		DeployClusterLoggingOperator(oc)
 		COO.SubscribeOperator(oc)
 	})
 
@@ -1030,17 +942,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 
 	g.BeforeEach(func() {
 		loggingBaseDir = testdata.FixturePath("logging")
-		subTemplate = filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml")
-		CLO := SubscriptionObjects{
-			OperatorName:  "cluster-logging-operator",
-			Namespace:     cloNS,
-			PackageName:   "cluster-logging",
-			Subscription:  subTemplate,
-			OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-		}
-
-		g.By("deploy CLO")
-		CLO.SubscribeOperator(oc)
+		DeployClusterLoggingOperator(oc)
 		oc.SetupProject()
 	})
 
@@ -1050,14 +952,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 		if len(sc) == 0 {
 			g.Skip("The cluster doesn't have a storage class for this test!")
 		}
-		LO := SubscriptionObjects{
-			OperatorName:  "loki-operator-controller-manager",
-			Namespace:     loNS,
-			PackageName:   "loki-operator",
-			Subscription:  subTemplate,
-			OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-		}
-		LO.SubscribeOperator(oc)
+		DeployLokiOperator(oc)
 		compat_otp.By("Deploying LokiStack")
 		ls := lokiStack{
 			name:          "logging-loki",
