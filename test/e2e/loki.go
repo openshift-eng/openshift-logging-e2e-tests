@@ -17,7 +17,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/wait"
 	e2e "k8s.io/kubernetes/test/e2e/framework"
 
-	"github.com/openshift/openshift-logging-e2e-tests/internal/labels"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/test/labels"
 	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
 )
 

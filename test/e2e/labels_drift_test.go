@@ -8,8 +8,8 @@ import (
 
 	g "github.com/openshift-eng/openshift-tests-extension/pkg/ginkgo"
 
-	"github.com/openshift/openshift-logging-e2e-tests/internal/labels"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/specs"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/test/labels"
 
 	// register this module's ginkgo specs, as cmd/main.go does
 	_ "github.com/openshift/openshift-logging-e2e-tests/test/e2e"

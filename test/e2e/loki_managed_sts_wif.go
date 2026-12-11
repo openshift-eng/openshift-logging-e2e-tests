@@ -9,7 +9,7 @@ import (
 	exutil "github.com/openshift/origin/test/extended/util"
 	compat_otp "github.com/openshift/origin/test/extended/util/compat_otp"
 
-	"github.com/openshift/openshift-logging-e2e-tests/internal/labels"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/test/labels"
 	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
 )
 

@@ -6,11 +6,11 @@ import (
 
 	exutil "github.com/openshift/origin/test/extended/util"
 
-	"github.com/openshift/openshift-logging-e2e-tests/internal/labels"
 	librandom "github.com/openshift/openshift-logging-e2e-tests/internal/lib/random"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/receivers"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/receivers/http/vector"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/test/helpers"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/test/labels"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/core/serviceaccount"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/observability"
 	"github.com/openshift/openshift-logging-e2e-tests/test/e2e"
