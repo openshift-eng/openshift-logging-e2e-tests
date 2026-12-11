@@ -11,13 +11,13 @@ import (
 	et "github.com/openshift-eng/openshift-tests-extension/pkg/extension/extensiontests"
 	g "github.com/openshift-eng/openshift-tests-extension/pkg/ginkgo"
 	"github.com/openshift/origin/test/extended/util"
-	compat_otp "github.com/openshift/origin/test/extended/util/compat_otp"
+	"github.com/openshift/origin/test/extended/util/compat_otp"
 	"github.com/spf13/cobra"
 	"k8s.io/component-base/logs"
-	framework "k8s.io/kubernetes/test/e2e/framework"
+	"k8s.io/kubernetes/test/e2e/framework"
 
-	"github.com/openshift/openshift-logging-e2e-tests/internal/labels"
-	"github.com/openshift/openshift-logging-e2e-tests/internal/specs"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/test/labels"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/test/specs"
 
 	// Import test packages from this module
 	_ "github.com/openshift/openshift-logging-e2e-tests/test/e2e"

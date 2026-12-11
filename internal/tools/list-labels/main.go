@@ -32,7 +32,7 @@ import (
 	"strings"
 )
 
-const labelsPkgPath = "github.com/openshift/openshift-logging-e2e-tests/internal/labels"
+const labelsPkgPath = "github.com/openshift/openshift-logging-e2e-tests/internal/test/labels"
 
 func main() {
 	grep := flag.String("grep", "", "only list labels containing this substring")
@@ -53,7 +53,7 @@ func main() {
 	}
 
 	// Resolve label constants and prefix helpers from internal/labels.
-	consts, prefixFuncs, err := parseLabelsPackage("./internal/labels")
+	consts, prefixFuncs, err := parseLabelsPackage("./internal/test/labels")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "parsing internal/labels: %v\n", err)
 		os.Exit(1)
