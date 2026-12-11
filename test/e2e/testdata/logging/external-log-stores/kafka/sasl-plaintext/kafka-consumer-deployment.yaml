@@ -46,7 +46,7 @@ objects:
           - /bin/bash
           - -ce
           - /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic clo-topic --from-beginning  --consumer.config /etc/kafka-config/client.properties
-          image: quay.io/openshifttest/kafka@sha256:2411662d89dd5700e1fe49aa8be1219843948da90cfe51a1c7a49bcef9d22dab
+          image: quay.io/logging/kafka@sha256:5e2545ea607735e19cbb58f43aa90fc5c25bd959bf27fde0f3b48aceb88d991f
           imagePullPolicy: IfNotPresent
           name: kafka-consumer
           securityContext:
@@ -70,7 +70,6 @@ objects:
             value: -Djava.security.auth.login.config=/etc/kafka-configmap/kafka_client_jaas.conf
         dnsPolicy: ClusterFirst
         nodeSelector:
-          kubernetes.io/arch: amd64
           kubernetes.io/os: linux
         restartPolicy: Always
         schedulerName: default-scheduler
