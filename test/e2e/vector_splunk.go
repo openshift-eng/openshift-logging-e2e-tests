@@ -137,8 +137,8 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			o.Expect(err).NotTo(o.HaveOccurred())
 			err = os.Rename(keysPath+"/ca.crt", clfSecret.caFile)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			cert := certsConf{sp.serviceName, sp.namespace, sp.passphrase}
-			cert.generateCerts(oc, keysPath)
+			cert := CertsConf{ServerName: sp.serviceName, Namespace: sp.namespace, PassPhrase: sp.passphrase}
+			cert.Generate(oc, keysPath)
 
 			g.By("Deploy splunk")
 			defer sp.destroy(oc)
@@ -203,8 +203,8 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			defer exec.Command("rm", "-r", keysPath).Output()
 			err := os.MkdirAll(keysPath, 0o755)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			cert := certsConf{sp.serviceName, sp.namespace, sp.passphrase}
-			cert.generateCerts(oc, keysPath)
+			cert := CertsConf{ServerName: sp.serviceName, Namespace: sp.namespace, PassPhrase: sp.passphrase}
+			cert.Generate(oc, keysPath)
 
 			g.By("Deploy splunk")
 			defer sp.destroy(oc)
@@ -279,8 +279,8 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			defer exec.Command("rm", "-r", keysPath).Output()
 			err := os.MkdirAll(keysPath, 0o755)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			cert := certsConf{sp.serviceName, sp.namespace, sp.passphrase}
-			cert.generateCerts(oc, keysPath)
+			cert := CertsConf{ServerName: sp.serviceName, Namespace: sp.namespace, PassPhrase: sp.passphrase}
+			cert.Generate(oc, keysPath)
 
 			g.By("Deploy splunk")
 			defer sp.destroy(oc)
@@ -345,8 +345,8 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			err := os.MkdirAll(keysPath, 0o755)
 			o.Expect(err).NotTo(o.HaveOccurred())
 
-			cert := certsConf{sp.serviceURL, sp.namespace, ""}
-			cert.generateCerts(oc, keysPath)
+			cert := CertsConf{ServerName: sp.serviceURL, Namespace: sp.namespace, PassPhrase: ""}
+			cert.Generate(oc, keysPath)
 
 			g.By("Deploy splunk")
 			defer sp.destroy(oc)
@@ -501,7 +501,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 
 			compat_otp.By("check logs in splunk")
 			// not all of the projects in cluster have container logs, so here only check some of the projects
-			// container logs should only be stored in the index named as it's namespace name
+			// container logs should only be stored in the index named as it's Namespace name
 			for _, index := range []string{appProj, "openshift-cluster-version", "openshift-dns", "openshift-ingress", "openshift-monitoring"} {
 				o.Expect(sp.checkLogs("index=\""+index+"\"")).To(o.BeTrue(), "can't find logs in "+index+" index")
 				r, e := sp.searchLogs("index=\"" + index + "\" kubernetes.namespace_name!=\"" + index + "\"")
