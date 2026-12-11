@@ -27,32 +27,14 @@ var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
 	var (
 		oc             = exutil.NewCLIWithoutNamespace("log-accept")
 		loggingBaseDir string
-		CLO, LO        SubscriptionObjects
+		LO             SubscriptionObjects
 	)
 
 	g.BeforeEach(func() {
 		compat_otp.SkipNoCapabilities(oc, "OperatorLifecycleManager")
 		loggingBaseDir = testdata.FixturePath("logging")
-		subTemplate := filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml")
-		CLO = SubscriptionObjects{
-			OperatorName:       "cluster-logging-operator",
-			Namespace:          cloNS,
-			PackageName:        "cluster-logging",
-			Subscription:       subTemplate,
-			OperatorGroup:      filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-			SkipCaseWhenFailed: true,
-		}
-		LO = SubscriptionObjects{
-			OperatorName:       "loki-operator-controller-manager",
-			Namespace:          loNS,
-			PackageName:        "loki-operator",
-			Subscription:       subTemplate,
-			OperatorGroup:      filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-			SkipCaseWhenFailed: true,
-		}
-
-		g.By("deploy CLO")
-		CLO.SubscribeOperator(oc)
+		DeployClusterLoggingOperator(oc)
+		DeployLokiOperator(oc, OptionSkipCaseWhenFailed)
 		oc.SetupProject()
 	})
 

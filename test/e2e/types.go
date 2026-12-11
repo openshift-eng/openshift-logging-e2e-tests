@@ -3,39 +3,12 @@ package logging
 import (
 	"time"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/core"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/networking/networkpolicy"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/viaq"
 )
 
 type LogEntity = viaq.LogEntity
-
-// PackageManifest gets the status filed of a packagemanifest
-type PackageManifest struct {
-	metav1.ObjectMeta `json:"metadata"`
-	Status            struct {
-		CatalogSource          string `json:"catalogSource"`
-		CatalogSourceNamespace string `json:"catalogSourceNamespace"`
-		Channels               []struct {
-			CurrentCSV string `json:"currentCSV"`
-			Name       string `json:"name"`
-		} `json:"channels"`
-		DefaultChannel string `json:"defaultChannel"`
-	} `json:"status"`
-}
-
-// OperatorHub gets the status field of an operatorhub object
-type OperatorHub struct {
-	Status struct {
-		Sources []struct {
-			Disabled bool   `json:"disabled"`
-			Name     string `json:"name"`
-			Status   string `json:"status"`
-		} `json:"sources"`
-	} `json:"status"`
-}
 
 //LokiLogQuery result example
 /*
