@@ -8,13 +8,13 @@ import (
 
 	g "github.com/onsi/ginkgo/v2"
 	o "github.com/onsi/gomega"
+	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
 	exutil "github.com/openshift/origin/test/extended/util"
 	compat_otp "github.com/openshift/origin/test/extended/util/compat_otp"
 	e2e "k8s.io/kubernetes/test/e2e/framework"
 
 	"github.com/openshift/openshift-logging-e2e-tests/internal/labels"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/lib/clients/aws"
-	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
 )
 
 var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
@@ -28,16 +28,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 	g.Context("Log Forward to Cloudwatch", func() {
 		g.BeforeEach(func() {
 			loggingBaseDir = testdata.FixturePath("logging")
-			CLO := SubscriptionObjects{
-				OperatorName:  "cluster-logging-operator",
-				Namespace:     cloNS,
-				PackageName:   "cluster-logging",
-				Subscription:  filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml"),
-				OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-			}
-
-			g.By("deploy CLO")
-			CLO.SubscribeOperator(oc)
+			DeployClusterLoggingOperator(oc)
 			oc.SetupProject()
 			infraName = getInfrastructureName(oc)
 		})

@@ -7,11 +7,11 @@ import (
 
 	g "github.com/onsi/ginkgo/v2"
 	o "github.com/onsi/gomega"
+	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
 	exutil "github.com/openshift/origin/test/extended/util"
 	compat_otp "github.com/openshift/origin/test/extended/util/compat_otp"
 
 	"github.com/openshift/openshift-logging-e2e-tests/internal/labels"
-	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
 )
 
 var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
@@ -19,21 +19,11 @@ var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
 	var (
 		oc             = exutil.NewCLIWithoutNamespace("log-to-azure")
 		loggingBaseDir string
-		CLO            SubscriptionObjects
 	)
 
 	g.BeforeEach(func() {
 		loggingBaseDir = testdata.FixturePath("logging")
-		subTemplate := filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml")
-		CLO = SubscriptionObjects{
-			OperatorName:  "cluster-logging-operator",
-			Namespace:     cloNS,
-			PackageName:   "cluster-logging",
-			Subscription:  subTemplate,
-			OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-		}
-		g.By("deploy CLO")
-		CLO.SubscribeOperator(oc)
+		DeployClusterLoggingOperator(oc)
 		oc.SetupProject()
 	})
 

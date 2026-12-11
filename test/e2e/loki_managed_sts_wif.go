@@ -35,25 +35,8 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease loki-operator 
 		}
 
 		loggingBaseDir = testdata.FixturePath("logging")
-		subTemplate := filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml")
-		CLO := SubscriptionObjects{
-			OperatorName:  "cluster-logging-operator",
-			Namespace:     cloNS,
-			PackageName:   "cluster-logging",
-			Subscription:  subTemplate,
-			OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-		}
-		LO := SubscriptionObjects{
-			OperatorName:  "loki-operator-controller-manager",
-			Namespace:     loNS,
-			PackageName:   "loki-operator",
-			Subscription:  subTemplate,
-			OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-		}
-
-		g.By("deploy CLO and Loki Operator")
-		CLO.SubscribeOperator(oc)
-		LO.SubscribeOperator(oc)
+		DeployClusterLoggingOperator(oc)
+		DeployLokiOperator(oc)
 	})
 
 	// port=unknown - no data in BigQuery last 60 days
