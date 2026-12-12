@@ -375,10 +375,13 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			rsyslog.checkData(oc, true, "audit.log")
 			rsyslog.checkData(oc, true, "infra.log")
 
-			searchString := `key_file = "/var/run/ocp-collector/secrets/rsyslog-mtls/tls.key"
-crt_file = "/var/run/ocp-collector/secrets/rsyslog-mtls/tls.crt"
-ca_file = "/var/run/ocp-collector/secrets/rsyslog-mtls/ca-bundle.crt"`
-			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchString, rsyslog.clientKeyPassphrase)
+			searchStrings := []string{
+				`  output_external_syslog:`,
+				`      key_file: /var/run/ocp-collector/secrets/rsyslog-mtls/tls.key`,
+				`      crt_file: /var/run/ocp-collector/secrets/rsyslog-mtls/tls.crt`,
+				`      ca_file: /var/run/ocp-collector/secrets/rsyslog-mtls/ca-bundle.crt`,
+			}
+			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", append(searchStrings, rsyslog.clientKeyPassphrase)...)
 			o.Expect(err).NotTo(o.HaveOccurred())
 			o.Expect(result).To(o.BeTrue())
 		})
@@ -425,14 +428,16 @@ ca_file = "/var/run/ocp-collector/secrets/rsyslog-mtls/ca-bundle.crt"`
 			clf.create(oc, "URL=tls://"+rsyslog.serverName+"."+rsyslog.namespace+".svc:6514")
 
 			compat_otp.By("The Syslog sink in Vector config must use the Custom tlsSecurityProfile")
-			searchString := `[sinks.output_external_syslog.tls]
-enabled = true
-min_tls_version = "VersionTLS12"
-ciphersuites = "ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES128-GCM-SHA256"
-ca_file = "/var/run/ocp-collector/secrets/rsyslog-tls/ca-bundle.crt"`
-			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchString)
+			searchStrings := []string{
+				`  output_external_syslog:`,
+				`enabled: true`,
+				`min_tls_version: VersionTLS12`,
+				`ciphersuites: ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES128-GCM-SHA256`,
+				`ca_file: /var/run/ocp-collector/secrets/rsyslog-tls/ca-bundle.crt`,
+			}
+			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchStrings...)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in vector.toml", searchString)
+			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in the collector configuration", searchStrings)
 
 			compat_otp.By("Check logs in rsyslog server")
 			rsyslog.checkData(oc, true, "app-container.log")
@@ -446,14 +451,16 @@ ca_file = "/var/run/ocp-collector/secrets/rsyslog-tls/ca-bundle.crt"`
 			WaitForDaemonsetPodsToBeReady(oc, clf.namespace, clf.name)
 
 			compat_otp.By("The Syslog sink in Vector config must use the Intermediate tlsSecurityProfile")
-			searchString = `[sinks.output_external_syslog.tls]
-enabled = true
-min_tls_version = "VersionTLS12"
-ciphersuites = "TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256,ECDHE-ECDSA-AES128-GCM-SHA256,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES256-GCM-SHA384,ECDHE-RSA-AES256-GCM-SHA384,ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,DHE-RSA-AES128-GCM-SHA256,DHE-RSA-AES256-GCM-SHA384"
-ca_file = "/var/run/ocp-collector/secrets/rsyslog-tls/ca-bundle.crt"`
-			result, err = checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchString)
+			searchStrings = []string{
+				`  output_external_syslog:`,
+				`enabled: true`,
+				`min_tls_version: VersionTLS12`,
+				`ciphersuites: TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256,ECDHE-ECDSA-AES128-GCM-SHA256,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES256-GCM-SHA384,ECDHE-RSA-AES256-GCM-SHA384,ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,DHE-RSA-AES128-GCM-SHA256,DHE-RSA-AES256-GCM-SHA384`,
+				`ca_file: /var/run/ocp-collector/secrets/rsyslog-tls/ca-bundle.crt`,
+			}
+			result, err = checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchStrings...)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in vector.toml", searchString)
+			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in the collector configuration", searchStrings)
 
 			compat_otp.By("Check for errors in collector pod logs.")
 			e2e.Logf("Wait for a minute before the collector logs are generated.")

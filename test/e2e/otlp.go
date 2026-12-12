@@ -106,18 +106,15 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease Otlp output te
 
 		compat_otp.By("check collector configurations")
 		expectedConfigs := []string{
-			"compression = \"gzip\"",
-			`[sinks.output_otlp.batch]
-max_bytes = 10000000`,
-			`[sinks.output_otlp.buffer]
-type = "disk"
-when_full = "block"
-max_size = 268435488`,
-			`[sinks.output_otlp.protocol.request]
-retry_initial_backoff_secs = 5
-retry_max_duration_secs = 20`,
-			`[sinks.output_otlp]
-type = "opentelemetry"`,
+			`  output_otlp:`,
+			`      compression: gzip`,
+			`      max_bytes: 10000000`,
+			`      max_size: 268435488`,
+			`      retry_max_duration_secs: 20`,
+			`      retry_initial_backoff_secs: 5`,
+			`      type: disk`,
+			`      when_full: block`,
+			`    type: opentelemetry`,
 		}
 		result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", expectedConfigs...)
 		o.Expect(err).NotTo(o.HaveOccurred())

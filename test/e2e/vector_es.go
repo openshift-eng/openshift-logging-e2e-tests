@@ -685,15 +685,17 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			clf.create(oc, "ES_URL=https://"+ees.serverName+"."+esProj+".svc:9200", "ES_VERSION="+ees.version)
 
 			compat_otp.By("The Elasticsearch sink in Vector config must use the Custom tlsSecurityProfile")
-			searchString := `[sinks.output_es_created_by_user.tls]
-min_tls_version = "VersionTLS10"
-ciphersuites = "ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES128-GCM-SHA256,TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256,ECDHE-ECDSA-AES256-GCM-SHA384,ECDHE-RSA-AES256-GCM-SHA384,ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,DHE-RSA-AES128-GCM-SHA256,DHE-RSA-AES256-GCM-SHA384,DHE-RSA-CHACHA20-POLY1305,ECDHE-ECDSA-AES128-SHA256,ECDHE-RSA-AES128-SHA256,ECDHE-ECDSA-AES128-SHA,ECDHE-RSA-AES128-SHA,ECDHE-ECDSA-AES256-SHA384,ECDHE-RSA-AES256-SHA384,ECDHE-ECDSA-AES256-SHA,ECDHE-RSA-AES256-SHA,DHE-RSA-AES128-SHA256,DHE-RSA-AES256-SHA256,AES128-GCM-SHA256,AES256-GCM-SHA384,AES128-SHA256,AES256-SHA256"
-key_file = "/var/run/ocp-collector/secrets/ees-https/tls.key"
-crt_file = "/var/run/ocp-collector/secrets/ees-https/tls.crt"
-ca_file = "/var/run/ocp-collector/secrets/ees-https/ca-bundle.crt"`
-			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchString)
+			searchStrings := []string{
+				`  output_es_created_by_user:`,
+				`min_tls_version: VersionTLS10`,
+				`ciphersuites: ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES128-GCM-SHA256,TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256,ECDHE-ECDSA-AES256-GCM-SHA384,ECDHE-RSA-AES256-GCM-SHA384,ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,DHE-RSA-AES128-GCM-SHA256,DHE-RSA-AES256-GCM-SHA384,DHE-RSA-CHACHA20-POLY1305,ECDHE-ECDSA-AES128-SHA256,ECDHE-RSA-AES128-SHA256,ECDHE-ECDSA-AES128-SHA,ECDHE-RSA-AES128-SHA,ECDHE-ECDSA-AES256-SHA384,ECDHE-RSA-AES256-SHA384,ECDHE-ECDSA-AES256-SHA,ECDHE-RSA-AES256-SHA,DHE-RSA-AES128-SHA256,DHE-RSA-AES256-SHA256,AES128-GCM-SHA256,AES256-GCM-SHA384,AES128-SHA256,AES256-SHA256`,
+				`key_file: /var/run/ocp-collector/secrets/ees-https/tls.key`,
+				`crt_file: /var/run/ocp-collector/secrets/ees-https/tls.crt`,
+				`ca_file: /var/run/ocp-collector/secrets/ees-https/ca-bundle.crt`,
+			}
+			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchStrings...)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in vector.toml", searchString)
+			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in the collector configuration", searchStrings)
 
 			compat_otp.By("Check logs in external ES")
 			ees.waitForIndexAppear(oc, "app")
@@ -706,15 +708,17 @@ ca_file = "/var/run/ocp-collector/secrets/ees-https/ca-bundle.crt"`
 			WaitForDaemonsetPodsToBeReady(oc, clf.namespace, clf.name)
 
 			compat_otp.By("The Elasticsearch sink in Vector config must use the Old tlsSecurityProfile")
-			searchString = `[sinks.output_es_created_by_user.tls]
-min_tls_version = "VersionTLS10"
-ciphersuites = "TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256,ECDHE-ECDSA-AES128-GCM-SHA256,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES256-GCM-SHA384,ECDHE-RSA-AES256-GCM-SHA384,ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,DHE-RSA-AES128-GCM-SHA256,DHE-RSA-AES256-GCM-SHA384,DHE-RSA-CHACHA20-POLY1305,ECDHE-ECDSA-AES128-SHA256,ECDHE-RSA-AES128-SHA256,ECDHE-ECDSA-AES128-SHA,ECDHE-RSA-AES128-SHA,ECDHE-ECDSA-AES256-SHA384,ECDHE-RSA-AES256-SHA384,ECDHE-ECDSA-AES256-SHA,ECDHE-RSA-AES256-SHA,DHE-RSA-AES128-SHA256,DHE-RSA-AES256-SHA256,AES128-GCM-SHA256,AES256-GCM-SHA384,AES128-SHA256,AES256-SHA256,AES128-SHA,AES256-SHA,DES-CBC3-SHA"
-key_file = "/var/run/ocp-collector/secrets/ees-https/tls.key"
-crt_file = "/var/run/ocp-collector/secrets/ees-https/tls.crt"
-ca_file = "/var/run/ocp-collector/secrets/ees-https/ca-bundle.crt"`
-			result, err = checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchString)
+			searchStrings = []string{
+				`  output_es_created_by_user:`,
+				`min_tls_version: VersionTLS10`,
+				`ciphersuites: TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256,ECDHE-ECDSA-AES128-GCM-SHA256,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES256-GCM-SHA384,ECDHE-RSA-AES256-GCM-SHA384,ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,DHE-RSA-AES128-GCM-SHA256,DHE-RSA-AES256-GCM-SHA384,DHE-RSA-CHACHA20-POLY1305,ECDHE-ECDSA-AES128-SHA256,ECDHE-RSA-AES128-SHA256,ECDHE-ECDSA-AES128-SHA,ECDHE-RSA-AES128-SHA,ECDHE-ECDSA-AES256-SHA384,ECDHE-RSA-AES256-SHA384,ECDHE-ECDSA-AES256-SHA,ECDHE-RSA-AES256-SHA,DHE-RSA-AES128-SHA256,DHE-RSA-AES256-SHA256,AES128-GCM-SHA256,AES256-GCM-SHA384,AES128-SHA256,AES256-SHA256,AES128-SHA,AES256-SHA,DES-CBC3-SHA`,
+				`key_file: /var/run/ocp-collector/secrets/ees-https/tls.key`,
+				`crt_file: /var/run/ocp-collector/secrets/ees-https/tls.crt`,
+				`ca_file: /var/run/ocp-collector/secrets/ees-https/ca-bundle.crt`,
+			}
+			result, err = checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchStrings...)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in vector.toml", searchString)
+			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in the collector configuration", searchStrings)
 
 			compat_otp.By("Check for errors in collector pod logs.")
 			e2e.Logf("Wait for a minute before the collector logs are generated.")
@@ -1023,21 +1027,19 @@ ca_file = "/var/run/ocp-collector/secrets/ees-https/ca-bundle.crt"`
 
 			compat_otp.By("Check configurations in collector pods")
 			expectedConfigs := []string{
-				`[transforms.output_es_created_by_user_throttle]
-type = "throttle"
-inputs = ["pipeline_forward_to_external_es_viaq_0"]
-window_secs = 1
-threshold = 5000`,
-				`compression = "zlib"`,
-				`[sinks.output_es_created_by_user.batch]
-max_bytes = 20000000`,
-				`[sinks.output_es_created_by_user.buffer]
-type = "disk"
-when_full = "block"
-max_size = 268435488`,
-				`[sinks.output_es_created_by_user.request]
-retry_initial_backoff_secs = 10
-retry_max_duration_secs = 30`,
+				`  output_es_created_by_user_throttle:`,
+				`type: throttle`,
+				`- pipeline_forward_to_external_es_viaq_0`,
+				`window_secs: 1`,
+				`threshold: 5000`,
+				`compression: zlib`,
+				`  output_es_created_by_user:`,
+				`max_bytes: 20000000`,
+				`type: disk`,
+				`when_full: block`,
+				`max_size: 268435488`,
+				`retry_initial_backoff_secs: 10`,
+				`retry_max_duration_secs: 30`,
 			}
 			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", expectedConfigs...)
 			o.Expect(err).NotTo(o.HaveOccurred())
@@ -1147,9 +1149,9 @@ retry_max_duration_secs = 30`,
 
 			g.By("Check configurations in collector pods")
 			expectedConfigs := []string{
-				`[sinks.output_es_created_by_user.request.headers]
-Accept = "application/json"
-test = "logging"`,
+				`  output_es_created_by_user:`,
+				`Accept: application/json`,
+				`test: logging`,
 			}
 			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", expectedConfigs...)
 			o.Expect(err).NotTo(o.HaveOccurred())

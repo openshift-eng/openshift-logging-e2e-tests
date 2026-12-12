@@ -254,14 +254,12 @@ var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
 
 		compat_otp.By("check tuning in collector configurations")
 		expectedConfigs := []string{
-			`compression = "snappy"`,
-			`[sinks.output_cloudwatch.batch]
-max_bytes = 1000000`,
-			`[sinks.output_cloudwatch.buffer]
-when_full = "drop_newest"`,
-			`[sinks.output_cloudwatch.request]
-retry_initial_backoff_secs = 5
-retry_max_duration_secs = 20`,
+			`compression: snappy`,
+			`  output_cloudwatch:`,
+			`max_bytes: 1000000`,
+			`when_full: drop_newest`,
+			`retry_initial_backoff_secs: 5`,
+			`retry_max_duration_secs: 20`,
 		}
 		result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", expectedConfigs...)
 		o.Expect(err).NotTo(o.HaveOccurred())
@@ -320,7 +318,7 @@ retry_max_duration_secs = 20`,
 		compat_otp.AssertWaitPollNoErr(err, "can't find app logs from project/"+appProj)
 
 		// Check tuning options for GCL under collector configMap
-		expectedConfigs := []string{"[sinks.output_gcp_logging.batch]", "[sinks.output_gcp_logging.buffer]", "[sinks.output_gcp_logging.request]", "retry_initial_backoff_secs = 10", "retry_max_duration_secs = 20"}
+		expectedConfigs := []string{"  output_gcp_logging:", "    batch:", "    buffer:", "    request:", "      retry_initial_backoff_secs: 10", "      retry_max_duration_secs: 20"}
 		result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", expectedConfigs...)
 		o.Expect(err).NotTo(o.HaveOccurred())
 		o.Expect(result).Should(o.BeTrue())

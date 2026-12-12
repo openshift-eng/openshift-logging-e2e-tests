@@ -124,18 +124,17 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease scheduler", fu
 		checkResource(oc, true, true, `{"kubernetes.io/os":"linux","logging":"test"}`, []string{"daemonset", clf.name, "-n", clf.namespace, "-ojsonpath={.spec.template.spec.nodeSelector}"})
 		checkResource(oc, true, true, `[{"effect":"NoSchedule","key":"node-role.kubernetes.io/master","operator":"Exists"},{"effect":"NoSchedule","key":"node.kubernetes.io/disk-pressure","operator":"Exists"},{"effect":"NoExecute","key":"test","operator":"Equal","tolerationSeconds":3000,"value":"logging"}]`, []string{"daemonset", clf.name, "-n", clf.namespace, "-ojsonpath={.spec.template.spec.tolerations}"})
 
-		// check vector.toml, use use_apiserver_cache are added into application logs inputs
-		searchString1 := ` rotate_wait_secs = 5
-use_apiserver_cache = true
+		// check the collector configuration: use_apiserver_cache and rotate_wait_secs
+		// are added, and the container metadata transform is present
+		searchStrings := []string{
+			`rotate_wait_secs: 5`,
+			`use_apiserver_cache: true`,
+			`  input_infrastructure_container_meta:`,
+		}
 
-[transforms.input_infrastructure_container_meta]`
-		searchString2 := ` rotate_wait_secs = 5
-use_apiserver_cache = true
-
-[transforms.input_infrastructure_container_meta]`
-
-		_, err = checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchString1, searchString2)
+		result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchStrings...)
 		o.Expect(err).NotTo(o.HaveOccurred())
+		o.Expect(result).To(o.BeTrue())
 
 		appProj := oc.Namespace()
 		jsonLogFile := filepath.Join(loggingBaseDir, "generatelog", "container_json_log_template.json")
