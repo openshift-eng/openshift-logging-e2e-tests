@@ -149,9 +149,9 @@ var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
 			o.Expect(err).NotTo(o.HaveOccurred(), "got error when checking %s log labels", logType)
 			e2e.Logf("\nthe %s log labels are: %v\n", logType, logLabels)
 		}
-		journalLog, err := lc.searchLogsInLoki("infrastructure", `{log_type = "infrastructure", kubernetes_namespace_name !~ ".+"}`)
-		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(journalLog.Data.Result).ShouldNot(o.BeEmpty(), "can't find journal logs in lokistack")
+		// journal logs reach Loki later than container logs, so poll instead of querying once
+		err = lc.waitForLogsAppearByQuery("infrastructure", `{log_type = "infrastructure", kubernetes_namespace_name !~ ".+"}`)
+		compat_otp.AssertWaitPollNoErr(err, "can't find journal logs in lokistack")
 		e2e.Logf("find journal logs")
 		lc.waitForLogsAppearByProject("application", appProj)
 
@@ -160,12 +160,10 @@ var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
 		lc.waitForLogsAppearByKey("application", "k8s_namespace_name", appProj)
 		lc.waitForLogsAppearByKey("application", "k8s_container_name", "logging-centos-logtest")
 		// For Infra tenant
-		logs, err := lc.searchLogsInLoki("infrastructure", `{openshift_log_type = "infrastructure", k8s_namespace_name=~".+"}`)
-		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(logs.Data.Result).ShouldNot(o.BeEmpty())
-		journalLog, err = lc.searchLogsInLoki("infrastructure", `{openshift_log_type = "infrastructure", k8s_namespace_name !~ ".+"}`)
-		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(journalLog.Data.Result).ShouldNot(o.BeEmpty())
+		err = lc.waitForLogsAppearByQuery("infrastructure", `{openshift_log_type = "infrastructure", k8s_namespace_name=~".+"}`)
+		compat_otp.AssertWaitPollNoErr(err, "can't find infra container logs with OTEL semantic convention labels")
+		err = lc.waitForLogsAppearByQuery("infrastructure", `{openshift_log_type = "infrastructure", k8s_namespace_name !~ ".+"}`)
+		compat_otp.AssertWaitPollNoErr(err, "can't find journal logs with OTEL semantic convention labels")
 		// For Audit tenant
 		lc.waitForLogsAppearByKey("audit", "openshift_log_type", "audit")
 		e2e.Logf("Otel semantic convention labels found!")
@@ -511,9 +509,9 @@ retry_max_duration_secs = 20`,
 			o.Expect(err).NotTo(o.HaveOccurred(), "got error when checking %s log labels", logType)
 			e2e.Logf("\nthe %s log labels are: %v\n", logType, logLabels)
 		}
-		journalLog, err := lc.searchLogsInLoki("infrastructure", `{log_type = "infrastructure", kubernetes_namespace_name !~ ".+"}`)
-		o.Expect(err).NotTo(o.HaveOccurred())
-		o.Expect(journalLog.Data.Result).ShouldNot(o.BeEmpty(), "can't find journal logs in lokistack")
+		// journal logs reach Loki later than container logs, so poll instead of querying once
+		err = lc.waitForLogsAppearByQuery("infrastructure", `{log_type = "infrastructure", kubernetes_namespace_name !~ ".+"}`)
+		compat_otp.AssertWaitPollNoErr(err, "can't find journal logs in lokistack")
 		e2e.Logf("find journal logs")
 		lc.waitForLogsAppearByProject("application", appProj)
 
