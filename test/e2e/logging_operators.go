@@ -20,6 +20,7 @@ import (
 
 	"github.com/openshift/openshift-logging-e2e-tests/internal/lib/clients/aws"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/receivers/elasticsearch"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/receivers/splunk"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/suite/labels"
 	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
 )
@@ -1585,30 +1586,30 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 		clfNS := oc.Namespace()
 		g.By("Deploy splunk server")
 		// define splunk deployment
-		sp := splunkPodServer{
-			namespace: clfNS,
-			name:      "splunk-http",
-			authType:  "http",
-			version:   "9.0",
+		sp := splunk.SplunkPodServer{
+			Namespace: clfNS,
+			Name:      "splunk-http",
+			AuthType:  "http",
+			Version:   "9.0",
 		}
-		sp.init()
-		defer sp.destroy(oc)
-		sp.deploy(oc)
+		sp.Init()
+		defer sp.Destroy(oc)
+		sp.Deploy(oc)
 
 		g.By("create CLF to forward logs from http receiver to splunk")
 		// The secret used in CLF to splunk server
-		clfSecret := toSplunkSecret{
-			name:      "splunk-secret-85465",
-			namespace: clfNS,
-			hecToken:  sp.hecToken,
+		clfSecret := splunk.ToSplunkSecret{
+			Name:      "splunk-secret-85465",
+			Namespace: clfNS,
+			HecToken:  sp.HecToken,
 		}
-		defer clfSecret.delete(oc)
-		clfSecret.create(oc)
+		defer clfSecret.Delete(oc)
+		clfSecret.Create(oc)
 		clfHttpserverToSplunk := clusterlogforwarder{
 			name:                      "http-to-splunk-85465",
 			namespace:                 clfNS,
 			templateFile:              filepath.Join(loggingBaseDir, "observability.openshift.io_clusterlogforwarder", "httpserver-to-splunk.yaml"),
-			secretName:                clfSecret.name,
+			secretName:                clfSecret.Name,
 			serviceAccountName:        "clf-" + getRandomString(),
 			waitForPodReady:           true,
 			collectAuditLogs:          false,
@@ -1617,7 +1618,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 			enableMonitoring:          true,
 		}
 		defer clfHttpserverToSplunk.delete(oc)
-		clfHttpserverToSplunk.create(oc, "URL=http://"+sp.serviceURL+":8088", `COLLECTOR={"networkPolicy": {"ruleSet": "RestrictIngressEgress"}}`)
+		clfHttpserverToSplunk.create(oc, "URL=http://"+sp.ServiceURL+":8088", `COLLECTOR={"networkPolicy": {"ruleSet": "RestrictIngressEgress"}}`)
 		clfHttpserverToSplunk.checkNetworkPolicy(oc)
 		o.Expect(clfHttpserverToSplunk.validateNetworkPolicy(oc, "RestrictIngressEgress", []Port{{Port: "8088", Protocol: "TCP"}}, []Port{{Port: "8081", Protocol: "TCP"}, {Port: "8082", Protocol: "TCP"}, {Port: "8083", Protocol: "TCP"}})).NotTo(o.HaveOccurred())
 
@@ -1642,7 +1643,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 		o.Expect(httpCLF.validateNetworkPolicy(oc, "RestrictIngressEgress", []Port{{Port: "8081", Protocol: "TCP"}, {Port: "8082", Protocol: "TCP"}, {Port: "8083", Protocol: "TCP"}}, nil)).NotTo(o.HaveOccurred())
 
 		g.By("check logs in splunk")
-		o.Expect(sp.auditLogFound()).To(o.BeTrue())
+		o.Expect(sp.AuditLogFound()).To(o.BeTrue())
 
 		promToken := getSAToken(oc, "prometheus-k8s", "openshift-monitoring")
 		for _, clf := range []clusterlogforwarder{clfHttpserverToSplunk, httpCLF} {

@@ -1,7 +1,6 @@
 package logging
 
 import (
-	"encoding/xml"
 	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -232,72 +231,6 @@ type lokiQueryResponse struct {
 type labelResponse struct {
 	SearchStatus string   `json:"status"`
 	Data         []string `json:"data"`
-}
-
-// The splunkPod search which deploy on same Openshift Server
-type splunkPodServer struct {
-	name          string // The splunk name, default: splunk-s1-standalone
-	namespace     string // The namespace where splunk is deployed in, default: splunk-aosqe
-	authType      string // http(insecure http),tls_mutual,tls_serveronly. Note: when authType==http, you can still access splunk via https://${splunk_route}
-	version       string // The splunk version: 8.2 or 9.0, default: 9.0
-	hecToken      string // hec_token
-	adminUser     string // admin user
-	adminPassword string // admin Password
-	serviceName   string // http service name
-	serviceURL    string // http service URL
-	hecRoute      string // hec route
-	webRoute      string // web route
-	splunkdRoute  string // splunkd route
-	caFile        string // The ca File
-	keyFile       string // The Key File
-	certFile      string // The cert File
-	passphrase    string // The passphase
-}
-
-// The secret used in CLF to splunk server
-type toSplunkSecret struct {
-	name       string // The secret name
-	namespace  string // The namespace where secret will be created
-	hecToken   string // The Splunk hec_token
-	caFile     string // The collector ca_file
-	keyFile    string // The collector Key File
-	certFile   string // The collector cert File
-	passphrase string // The passphase for the collect key
-}
-
-// The splunk response  for a search request.  It includes batch id which can be used to fetch log records
-type splunkSearchResp struct {
-	XMLName xml.Name `xml:"response"`
-	Sid     string   `xml:"sid"`
-}
-
-// The log Record in splunk server which is sent out by collector
-type splunkLogRecord struct {
-	Bkt           string   `json:"_bkt"`
-	Cd            string   `json:"_cd"`
-	IndexTime     string   `json:"_indextime"`
-	Raw           string   `json:"_raw"`
-	Serial        string   `json:"_serial"`
-	Si            []string `json:"_si"`
-	TagSourceType string   `json:"_sourcetype"`
-	SubSecond     string   `json:"_subsecond"`
-	Time          string   `json:"_time"`
-	Host          string   `json:"host"`
-	Index         string   `json:"index"`
-	LineCount     string   `json:"lincount"`
-	LogType       string   `json:"log_type"`
-	Source        string   `json:"source"`
-	SourceType    string   `json:"souretype"`
-	SplunkServer  string   `json:"splunk_sever"`
-}
-
-// The splunk search result
-type splunkSearchResult struct {
-	Preview    bool              `json:"preview"`
-	InitOffset float64           `json:"init_offset"`
-	Fields     []any             `json:"fields"`
-	Messages   []any             `json:"messages"`
-	Results    []splunkLogRecord `json:"results"`
 }
 
 /* runtime-config.yaml for Loki when overriding spec's in LokiStack CR

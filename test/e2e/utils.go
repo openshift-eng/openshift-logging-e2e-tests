@@ -43,6 +43,7 @@ import (
 	"github.com/openshift/openshift-logging-e2e-tests/internal/suite/certificates"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/apps/daemonset"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/apps/deployment"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/types/apps/statefulset"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/core/serviceaccount"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/networking/networkpolicy"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/observability"
@@ -395,41 +396,8 @@ func (so *SubscriptionObjects) getInstalledCSV(oc *exutil.CLI) string {
 var (
 	WaitForDeploymentPodsToBeReady = deployment.WaitForPodsToBeReady
 	WaitForDaemonsetPodsToBeReady  = daemonset.WaitForPodsToBeReady
+	waitForStatefulsetReady        = statefulset.WaitForPodsToBeReady
 )
-
-func waitForStatefulsetReady(oc *exutil.CLI, namespace string, name string) {
-	var selectors map[string]string
-	// Loki cert rotation can roll the ingester after the initial deploy; the old pod's 600s termination grace period must elapse before its replacement starts.
-	err := wait.PollUntilContextTimeout(context.Background(), 5*time.Second, 900*time.Second, true, func(context.Context) (done bool, err error) {
-		ss, err := oc.AdminKubeClient().AppsV1().StatefulSets(namespace).Get(context.Background(), name, metav1.GetOptions{})
-		if err != nil {
-			if apierrors.IsNotFound(err) {
-				e2e.Logf("Waiting for statefulset/%s to appear\n", name)
-				return false, nil
-			}
-			return false, err
-		}
-		selectors = ss.Spec.Selector.MatchLabels
-		if ss.Status.ReadyReplicas == *ss.Spec.Replicas && ss.Status.UpdatedReplicas == *ss.Spec.Replicas {
-			e2e.Logf("statefulset %s available (%d/%d)\n", name, ss.Status.ReadyReplicas, *ss.Spec.Replicas)
-			return true, nil
-		}
-		e2e.Logf("Waiting for full availability of %s statefulset (%d/%d)\n", name, ss.Status.ReadyReplicas, *ss.Spec.Replicas)
-		return false, nil
-	})
-	if err != nil && len(selectors) > 0 {
-		var labels []string
-		for k, v := range selectors {
-			labels = append(labels, k+"="+v)
-		}
-		label := strings.Join(labels, ",")
-		_ = oc.AsAdmin().WithoutNamespace().Run("get").Args("pod", "-n", namespace, "-l", label).Execute()
-		podStatus, _ := oc.AsAdmin().WithoutNamespace().Run("get").Args("pod", "-n", namespace, "-l", label, "-ojsonpath={.items[*].status.conditions}").Output()
-		containerStatus, _ := oc.AsAdmin().WithoutNamespace().Run("get").Args("pod", "-n", namespace, "-l", label, "-ojsonpath={.items[*].status.containerStatuses}").Output()
-		e2e.Failf("statefulset %s is not ready:\nconditions: %s\ncontainer status: %s", name, podStatus, containerStatus)
-	}
-	compat_otp.AssertWaitPollNoErr(err, fmt.Sprintf("statefulset %s is not available", name))
-}
 
 func waitForPodReadyWithLabel(oc *exutil.CLI, ns string, label string) {
 	var count int
@@ -1146,10 +1114,7 @@ func getCurrentCSVFromPackage(oc *exutil.CLI, source, channel, packagemanifest s
 	return currentCSV
 }
 
-var (
-	checkNetworkType = cluster.NetworkType
-	getAppDomain     = cluster.Domain
-)
+var checkNetworkType = cluster.NetworkType
 
 type CertsConf = certificates.Conf
 
