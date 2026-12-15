@@ -1858,6 +1858,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 
 	// port=unknown - no data in BigQuery last 60 days
 	g.It("Author:qitang-High-85491-NetworkPolicy for ClusterLogForwarder Kafka output.[CLO]", g.Label(labels.ComponentCLO), func() {
+		SkipIfArchUnsupported(oc, "amd64", "arm64")
 		g.By("Create log producer")
 		appProj := oc.Namespace()
 		jsonLogFile := filepath.Join(loggingBaseDir, "generatelog", "container_json_log_template.json")

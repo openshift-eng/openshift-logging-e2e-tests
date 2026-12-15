@@ -13,7 +13,7 @@ import (
 	"github.com/openshift/openshift-logging-e2e-tests/internal/test/helpers"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/core/serviceaccount"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/observability"
-	"github.com/openshift/openshift-logging-e2e-tests/test/e2e"
+	logging "github.com/openshift/openshift-logging-e2e-tests/test/e2e"
 	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -50,6 +50,7 @@ var _ = Describe("[sig-openshift-logging] ClusterLogForwarder drop filter",
 			// collector restart, including to records retained by checkpoints.
 			It("should discards logs before the cutoff and retain newer logs of all input types[Slow][CLO]",
 				Label(labels.ComponentCLO, labels.ExecSlow, labels.Jira("LOG-9876")), func() {
+					logging.SkipIfArchUnsupported(oc, "amd64")
 					oc.SetupProject()
 					receiverProj := oc.Namespace()
 					receiver := receivers.New(
