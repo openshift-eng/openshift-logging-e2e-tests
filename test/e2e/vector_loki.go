@@ -21,6 +21,7 @@ import (
 	e2e "k8s.io/kubernetes/test/e2e/framework"
 
 	"github.com/openshift/openshift-logging-e2e-tests/internal/labels"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/receivers/elasticsearch"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/test/helpers"
 	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
 )
@@ -2841,14 +2842,14 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease Flow control t
 		defer loki.remove(oc)
 		loki.deployLoki(oc)
 
-		es := externalES{
-			namespace:  logStoresNS,
-			version:    "8",
-			serverName: "elasticsearch-8",
-			loggingNS:  logStoresNS,
+		es := elasticsearch.ExternalES{
+			Namespace:  logStoresNS,
+			Version:    "8",
+			ServerName: "elasticsearch-8",
+			LoggingNS:  logStoresNS,
 		}
-		defer es.remove(oc)
-		es.deploy(oc)
+		defer es.Remove(oc)
+		es.Deploy(oc)
 
 		rsyslog := rsyslog{
 			serverName: "rsyslog",
@@ -2871,7 +2872,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease Flow control t
 		}
 		defer clf.delete(oc)
 		clf.create(oc, "URL=http://"+loki.name+"."+loki.namespace+".svc:3100")
-		patch := fmt.Sprintf(`{"spec": {"outputs": [{"name":"loki-server","type":"loki","loki":{"url":"http://%s.%s.svc:3100"},"rateLimit": {"maxRecordsPerSecond": 20}}, {"name":"rsyslog-server","type":"syslog","syslog":{"url":"udp://%s.%s.svc:514","rfc":"RFC5424"},"rateLimit": {"maxRecordsPerSecond": 30}}, {"name":"elasticsearch-server","type":"elasticsearch","rateLimit":{"maxRecordsPerSecond": 10},"elasticsearch":{"version":8,"url":"http://%s.%s.svc:9200","index":"{.log_type||\"none-typed-logs\"}"}}]}}`, loki.name, loki.namespace, rsyslog.serverName, rsyslog.namespace, es.serverName, es.namespace)
+		patch := fmt.Sprintf(`{"spec": {"outputs": [{"name":"loki-server","type":"loki","loki":{"url":"http://%s.%s.svc:3100"},"rateLimit": {"maxRecordsPerSecond": 20}}, {"name":"rsyslog-server","type":"syslog","syslog":{"url":"udp://%s.%s.svc:514","rfc":"RFC5424"},"rateLimit": {"maxRecordsPerSecond": 30}}, {"name":"elasticsearch-server","type":"elasticsearch","rateLimit":{"maxRecordsPerSecond": 10},"elasticsearch":{"version":8,"url":"http://%s.%s.svc:9200","index":"{.log_type||\"none-typed-logs\"}"}}]}}`, loki.name, loki.namespace, rsyslog.serverName, rsyslog.namespace, es.ServerName, es.Namespace)
 		clf.update(oc, "", patch, "--type=merge")
 		outputRefs := `[{"op": "replace", "path": "/spec/pipelines/0/outputRefs", "value": ["loki-server", "rsyslog-server", "elasticsearch-server"]}]`
 		clf.update(oc, "", outputRefs, "--type=json")
@@ -2919,7 +2920,7 @@ threshold = 10`
 			compat_otp.By("check data in ES, the count of logs from each node in one minute should be ~10*60")
 			for _, node := range nodeNames {
 				query := `{"query": {"bool": {"must": [{"match_phrase": {"hostname.keyword": "` + node + `"}}, {"range": {"@timestamp": {"gte": "now-1m/m", "lte": "now/m"}}}]}}}`
-				count, err := es.getDocCount(oc, "", query)
+				count, err := es.GetDocCount(oc, "", query)
 				o.Expect(err).NotTo(o.HaveOccurred())
 				o.Expect(count <= 700).Should(o.BeTrue(), fmt.Sprintf("The increased count in %s in 1 minute is: %d", node, count))
 			}
@@ -3130,15 +3131,15 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease Audit Policy T
 	// port=unknown - no data in BigQuery last 60 days
 	g.It("Author:qitang-High-67421-Separate policies can be applied on separate pipelines LokiStack.[Serial][CLO]", g.Label(labels.ComponentCLO, labels.ExecSerial), func() {
 		compat_otp.By("Deploying an external log store")
-		es := externalES{
-			namespace:  oc.Namespace(),
-			loggingNS:  loggingNS,
-			version:    "8",
-			serverName: "external-es",
-			httpSSL:    false,
+		es := elasticsearch.ExternalES{
+			Namespace:  oc.Namespace(),
+			LoggingNS:  loggingNS,
+			Version:    "8",
+			ServerName: "external-es",
+			HttpSSL:    false,
 		}
-		defer es.remove(oc)
-		es.deploy(oc)
+		defer es.Remove(oc)
+		es.Deploy(oc)
 
 		compat_otp.By("Deploying LokiStack")
 		ls := lokiStack{
@@ -3177,20 +3178,20 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease Audit Policy T
 		defer resource{"secret", clf.secretName, clf.namespace}.clear(oc)
 		ls.createSecretFromGateway(oc, clf.secretName, clf.namespace, "")
 		defer clf.delete(oc)
-		clf.create(oc, "LOKISTACK_NAME="+ls.name, "LOKISTACK_NAMESPACE="+ls.namespace, "ES_VERSION="+es.version, "ES_URL=http://"+es.serverName+"."+es.namespace+".svc:9200")
+		clf.create(oc, "LOKISTACK_NAME="+ls.name, "LOKISTACK_NAMESPACE="+ls.namespace, "ES_VERSION="+es.Version, "ES_URL=http://"+es.ServerName+"."+es.Namespace+".svc:9200")
 
 		// sleep 3 minutes for logs to be collected
 		time.Sleep(3 * time.Minute)
-		es.waitForIndexAppear(oc, "audit")
+		es.WaitForIndexAppear(oc, "audit")
 
 		compat_otp.By("check data in logs stores")
-		count, err := es.getDocCount(oc, "audit", `{"query": {"term": {"stage": "RequestReceived"}}}`)
+		count, err := es.GetDocCount(oc, "audit", `{"query": {"term": {"stage": "RequestReceived"}}}`)
 		o.Expect(err).NotTo(o.HaveOccurred())
 		o.Expect(count).Should(o.BeZero())
-		count, err = es.getDocCount(oc, "audit", `{"query": {"bool": {"must": [{"term": {"objectRef.resource": "pods"}},{"match": {"level": "RequestResponse"}}]}}}`)
+		count, err = es.GetDocCount(oc, "audit", `{"query": {"bool": {"must": [{"term": {"objectRef.resource": "pods"}},{"match": {"level": "RequestResponse"}}]}}}`)
 		o.Expect(err).NotTo(o.HaveOccurred())
 		o.Expect(count).Should(o.BeNumerically(">", 0))
-		count, err = es.getDocCount(oc, "audit", `{"query": {"bool": {"must": [{"term": {"objectRef.resource": "pods"}}, {"terms": {"objectRef.subresource": ["status", "binding"]}}, {"match": {"level": "Request"}}]}}}`)
+		count, err = es.GetDocCount(oc, "audit", `{"query": {"bool": {"must": [{"term": {"objectRef.resource": "pods"}}, {"terms": {"objectRef.subresource": ["status", "binding"]}}, {"match": {"level": "Request"}}]}}}`)
 		o.Expect(err).NotTo(o.HaveOccurred())
 		o.Expect(count).Should(o.BeZero())
 

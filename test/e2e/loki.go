@@ -221,11 +221,11 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 
 			// The controller can take a few seconds after LokiStack becomes Ready to finish
 			// creating all of its configmaps, so poll for the expected count instead of a
-			// single point-in-time check. ls.namespace is shared with other LokiStack
+			// single point-in-time check. ls.Namespace is shared with other LokiStack
 			// tests, so also filter by this instance's own app.kubernetes.io/instance
 			// label (set by the loki-operator's commonLabels on every configmap it
 			// manages) rather than relying on the created-by label alone, which matches
-			// every LokiStack controller-managed configmap in the namespace.
+			// every LokiStack controller-managed configmap in the Namespace.
 			listLokiControllerCMs := func(reason string) []corev1.ConfigMap {
 				e2e.Logf("Getting list of configmaps managed by Loki Controller (%s)", reason)
 				var ownCMs []corev1.ConfigMap
@@ -300,7 +300,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			ls.waitForLokiStackToBeReady(oc)
 			e2e.Logf("LokiStack deployed")
 
-			// Get names of some lokistack components before patching. ls.namespace is shared
+			// Get names of some lokistack components before patching. ls.Namespace is shared
 			// with other LokiStack tests, so scope by this instance's own name too (the
 			// same app.kubernetes.io/instance convention used elsewhere in this codebase)
 			// rather than by component alone, which would match every LokiStack's pods.

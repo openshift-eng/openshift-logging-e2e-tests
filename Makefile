@@ -6,6 +6,14 @@ BINARY := bin/openshift-logging-e2e-tests-tests-ext
 LOGGING_TEST_VERSION ?=
 export LOGGING_TEST_VERSION
 
+# The OpenShift CI builder images export GOFLAGS=-mod=vendor. This repo has no
+# vendor/ directory, so an inherited value makes any go command fail with
+# "inconsistent vendoring" in CI while still succeeding locally. Exporting the
+# flags here pins them for every recipe, including bare `go list`/`go build`
+# calls that have no per-command prefix.
+export GOFLAGS := -mod=readonly
+export GOTOOLCHAIN := auto
+
 # Tools
 GOLANGCI_LINT := go tool -modfile=.tools/golangci-lint.mod golangci-lint
 
@@ -43,11 +51,7 @@ endef
 build: ## Build extension binary.
 	@echo "Building extension binary..."
 	@mkdir -p bin
-# GOFLAGS is pinned because the OpenShift Go builder images export
-# GOFLAGS=-mod=vendor. This repo has no vendor/ directory, so an inherited
-# value sends the build looking for vendor/modules.txt and fails with
-# "inconsistent vendoring" in CI while still succeeding locally.
-	GOFLAGS=-mod=readonly GOTOOLCHAIN=auto go build -o $(BINARY) ./cmd
+	go build -o $(BINARY) ./cmd
 	@echo "✅ Binary built: $(BINARY)"
 
 .PHONY: clean
@@ -108,11 +112,20 @@ test: ## Run cluster-free unit tests.
 # test binary when the var is unset (it exits 0, silently skipping all specs).
 # -ginkgo.skip-file excludes specs defined in the module cache: importing
 # exutil transitively registers thousands of upstream kubernetes e2e specs
-# that need a cluster; only this repo's specs run.
-	KUBECONFIG=/dev/null GOFLAGS=-mod=readonly GOTOOLCHAIN=auto \
-		go test ./internal/... -args -ginkgo.skip-file='/go/pkg/mod/'
-	KUBECONFIG=/dev/null GOFLAGS=-mod=readonly GOTOOLCHAIN=auto go test ./test/e2e/testdata
-	KUBECONFIG=/dev/null GOFLAGS=-mod=readonly GOTOOLCHAIN=auto go test ./test/e2e
+# that need a cluster; only this repo's specs run. The flag goes only to
+# packages whose tests import Ginkgo: plain go-test binaries reject unknown
+# flags after -args.
+	GINKGO_PKGS="$$(go list ./internal/... | while read p; do \
+		go list -f '{{range .TestImports}}{{println .}}{{end}}' "$$p" | \
+		grep -q '^github\.com/onsi/ginkgo/v2$$' && echo "$$p"; \
+	done)"; \
+	PLAIN_PKGS="$$(go list ./internal/... | grep -vxF "$$GINKGO_PKGS")"; \
+	KUBECONFIG=/dev/null \
+		go test $$GINKGO_PKGS -args -ginkgo.skip-file='/go/pkg/mod/'; \
+	KUBECONFIG=/dev/null \
+		go test $$PLAIN_PKGS
+	KUBECONFIG=/dev/null go test ./test/e2e/testdata
+	KUBECONFIG=/dev/null go test ./test/e2e
 
 .PHONY: lint
 lint: ## Run golangci-lint on source code.
