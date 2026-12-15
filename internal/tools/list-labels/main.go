@@ -2,7 +2,7 @@
 //
 // It mirrors the approach of `ginkgo labels` (an AST scan of Label(...) calls,
 // no tests are run or compiled) but additionally resolves label constants and
-// label-builder helpers defined in internal/labels, e.g.
+// label-builder helpers defined in internal/suite/labels, e.g.
 //
 //	Label(labels.ComponentCLO, labels.Jira("LOG-9876"))
 //
@@ -32,7 +32,7 @@ import (
 	"strings"
 )
 
-const labelsPkgPath = "github.com/openshift/openshift-logging-e2e-tests/internal/labels"
+const labelsPkgPath = "github.com/openshift/openshift-logging-e2e-tests/internal/suite/labels"
 
 func main() {
 	grep := flag.String("grep", "", "only list labels containing this substring")
@@ -52,10 +52,10 @@ func main() {
 		dirs = []string{"./test/..."}
 	}
 
-	// Resolve label constants and prefix helpers from internal/labels.
-	consts, prefixFuncs, err := parseLabelsPackage("./internal/labels")
+	// Resolve label constants and prefix helpers from internal/suite/labels.
+	consts, prefixFuncs, err := parseLabelsPackage("./internal/suite/labels")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "parsing internal/labels: %v\n", err)
+		fmt.Fprintf(os.Stderr, "parsing internal/suite/labels: %v\n", err)
 		os.Exit(1)
 	}
 
@@ -146,7 +146,7 @@ func parseDirFiles(fset *token.FileSet, dir string) ([]*ast.File, error) {
 }
 
 func scanFile(file *ast.File, consts map[string]string, prefixFuncs map[string]string, out map[string]bool) {
-	// Map local package names to the internal/labels import, honoring aliases.
+	// Map local package names to the internal/suite/labels import, honoring aliases.
 	labelsPkgNames := map[string]bool{}
 	for _, imp := range file.Imports {
 		path, _ := strconv.Unquote(imp.Path.Value)
@@ -234,7 +234,7 @@ func stringArg(expr ast.Expr) (string, bool) {
 
 // parseLabelsPackage extracts string constants and prefix-builder helpers
 // (funcs of the form `func X(key string) string { return "prefix" + key }`)
-// from the internal/labels package.
+// from the internal/suite/labels package.
 func parseLabelsPackage(dir string) (consts map[string]string, prefixFuncs map[string]string, err error) {
 	consts = map[string]string{}
 	prefixFuncs = map[string]string{}

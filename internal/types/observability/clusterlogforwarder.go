@@ -12,7 +12,7 @@ import (
 	e2e "k8s.io/kubernetes/test/e2e/framework"
 
 	"github.com/openshift/openshift-logging-e2e-tests/internal/lib/metrics"
-	"github.com/openshift/openshift-logging-e2e-tests/internal/test/helpers"
+	"github.com/openshift/openshift-logging-e2e-tests/internal/suite/helpers"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/apps/daemonset"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/types/core/serviceaccount"

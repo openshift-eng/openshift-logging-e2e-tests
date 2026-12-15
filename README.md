@@ -112,7 +112,7 @@ make list-tests GREP=65131
 ### List and run tests by ginkgo label
 
 Some tests carry ginkgo labels (e.g. `component:clo`, `exec:slow`, `jira:LOG-9876`) via `Label(...)` decorators, using 
-the constants and helpers from `internal/labels`. To see every label in use — a static source scan, no cluster or test 
+the constants and helpers from `internal/suite/labels`. To see every label in use — a static source scan, no cluster or test 
 run required:
 
 ```bash
@@ -170,7 +170,7 @@ export LOGGING_TEST_VERSION=6.7
 ```
 
 - **Unset** — version-gated tests run without restriction (local convenience default).
-- **Set** — tests call `helpers.SkipIfLoggingVersionLessThan(min)` (from `internal/test/helpers`) and skip with a message when the value is below `min`. The value must be a bare semver-style version (e.g. `6.7`); it is compared as-is, so `release:`-prefixed values from OpenShift release labels are not valid here.
+- **Set** — tests call `helpers.SkipIfLoggingVersionLessThan(min)` (from `internal/suite/helpers`) and skip with a message when the value is below `min`. The value must be a bare semver-style version (e.g. `6.7`); it is compared as-is, so `release:`-prefixed values from OpenShift release labels are not valid here.
 - Some tests (e.g. upgrade tests) *require* the variable and fail if it is unset.
 
 The `make` run targets pass the variable through for you (optional, defaults to empty = no gating):
@@ -179,7 +179,7 @@ The `make` run targets pass the variable through for you (optional, defaults to 
 make run-case CASE=76728 LOGGING_TEST_VERSION=6.5
 ```
 
-To gate a new test, pair the check with a release label constant from `internal/labels`:
+To gate a new test, pair the check with a release label constant from `internal/suite/labels`:
 
 ```go
 helpers.SkipIfLoggingVersionLessThan(labels.ReleaseLogging67)
