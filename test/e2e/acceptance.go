@@ -34,7 +34,7 @@ var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
 		compat_otp.SkipNoCapabilities(oc, "OperatorLifecycleManager")
 		loggingBaseDir = testdata.FixturePath("logging")
 		DeployClusterLoggingOperator(oc)
-		DeployLokiOperator(oc, OptionSkipCaseWhenFailed)
+		LO = *DeployLokiOperator(oc, OptionSkipCaseWhenFailed)
 		oc.SetupProject()
 	})
 
