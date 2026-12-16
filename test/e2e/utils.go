@@ -1508,6 +1508,20 @@ func (f fluentdServer) checkData(oc *exutil.CLI, expect bool, filename string) {
 // return the infrastructureName. For example:  anli922-jglp4
 var getInfrastructureName = cluster.InfrastructureName
 
+// SkipIfArchUnsupported skips the test when none of the given architectures have a node present.
+func SkipIfArchUnsupported(oc *exutil.CLI, arch string, extraArchs ...string) {
+	archs := append([]string{arch}, extraArchs...)
+	for _, a := range archs {
+		nodes, err := oc.AdminKubeClient().CoreV1().Nodes().List(context.Background(), metav1.ListOptions{
+			LabelSelector: "kubernetes.io/os=linux,kubernetes.io/arch=" + a,
+		})
+		if err == nil && len(nodes.Items) > 0 {
+			return
+		}
+	}
+	g.Skip(fmt.Sprintf("no node with architecture %s found in this cluster", strings.Join(archs, "/")))
+}
+
 func getDataFromKafkaConsumerPod(oc *exutil.CLI, kafkaNS, consumerPod string) ([]LogEntity, error) {
 	e2e.Logf("get logs from kakfa consumerPod %s", consumerPod)
 	var logs []LogEntity
