@@ -27,6 +27,7 @@ require (
 	github.com/openshift-eng/openshift-tests-extension v0.0.0-20261005190041-64972ccf1568
 	github.com/openshift/api v0.0.0-20260715165912-72066cc9718b
 	github.com/openshift/origin v1.5.0-alpha.3.0.20260728161326-203a39d60791
+	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/spf13/cobra v1.10.2
 	google.golang.org/api v0.247.0
 	google.golang.org/protobuf v1.36.12-0.20260120151049-f2248ac996af
@@ -35,6 +36,7 @@ require (
 	k8s.io/apimachinery v0.36.2
 	k8s.io/component-base v0.36.2
 	k8s.io/kubernetes v1.36.2
+	sigs.k8s.io/yaml v1.6.0
 )
 
 require (
@@ -357,7 +359,6 @@ require (
 	sigs.k8s.io/kustomize/kyaml v0.21.1 // indirect
 	sigs.k8s.io/randfill v1.0.0 // indirect
 	sigs.k8s.io/structured-merge-diff/v6 v6.3.2 // indirect
-	sigs.k8s.io/yaml v1.6.0 // indirect
 )
 
 replace (

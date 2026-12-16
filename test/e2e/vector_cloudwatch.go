@@ -228,12 +228,14 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			}
 
 			compat_otp.By("The Cloudwatch sink in Vector config must use the Custom tlsSecurityProfile")
-			searchString := `[sinks.output_cloudwatch.tls]
-min_tls_version = "VersionTLS12"
-ciphersuites = "ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES128-GCM-SHA256"`
-			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchString)
+			searchStrings := []string{
+				`  output_cloudwatch:`,
+				`min_tls_version: VersionTLS12`,
+				`ciphersuites: ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES128-GCM-SHA256`,
+			}
+			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchStrings...)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in vector.toml", searchString)
+			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in the collector configuration", searchStrings)
 
 			compat_otp.By("check logs in Cloudwatch")
 			logGroupName := "logging-61600-" + infraName + ".application"
@@ -255,12 +257,14 @@ ciphersuites = "ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,ECDHE-
 			cw.SelAppNamespaces = []string{appProj2}
 
 			compat_otp.By("The Cloudwatch sink in Vector config must use the Intermediate tlsSecurityProfile")
-			searchString = `[sinks.output_cloudwatch.tls]
-min_tls_version = "VersionTLS12"
-ciphersuites = "TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256,ECDHE-ECDSA-AES128-GCM-SHA256,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES256-GCM-SHA384,ECDHE-RSA-AES256-GCM-SHA384,ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,DHE-RSA-AES128-GCM-SHA256,DHE-RSA-AES256-GCM-SHA384"`
-			result, err = checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchString)
+			searchStrings = []string{
+				`  output_cloudwatch:`,
+				`min_tls_version: VersionTLS12`,
+				`ciphersuites: TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256,ECDHE-ECDSA-AES128-GCM-SHA256,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES256-GCM-SHA384,ECDHE-RSA-AES256-GCM-SHA384,ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305,DHE-RSA-AES128-GCM-SHA256,DHE-RSA-AES256-GCM-SHA384`,
+			}
+			result, err = checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", searchStrings...)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in vector.toml", searchString)
+			o.Expect(result).To(o.BeTrue(), "the configuration %s is not in the collector configuration", searchStrings)
 
 			compat_otp.By("Check for errors in collector pod logs")
 			e2e.Logf("Wait for a minute before the collector logs are generated.")
@@ -555,9 +559,9 @@ ciphersuites = "TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1
 			compat_otp.By("Check collector configurations")
 			err = oc.AsAdmin().WithoutNamespace().Run("get").Args("configmap", "-n", clf.namespace, clf.name+"-aws-creds").Execute()
 			o.Expect(err).NotTo(o.HaveOccurred())
-			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", `auth.profile = "output_cloudwatch-1"`, `auth.profile = "output_cloudwatch-2"`, `auth.credentials_file = "/var/run/ocp-collector/config/`+clf.name+`-aws-creds/credentials"`)
+			result, err := checkCollectorConfiguration(oc, clf.namespace, clf.name+"-config", `profile: output_cloudwatch-1`, `profile: output_cloudwatch-2`, `credentials_file: /var/run/ocp-collector/config/`+clf.name+`-aws-creds/credentials`)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			o.Expect(result).To(o.BeTrue(), "the cloudwatch auth configuration is not in vector.toml")
+			o.Expect(result).To(o.BeTrue(), "the cloudwatch auth configuration is not in the collector configuration")
 
 			compat_otp.By("Check data in cloudwatch")
 			nodes, err := clf.getCollectorNodeNames(oc)
