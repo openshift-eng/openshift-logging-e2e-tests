@@ -2,6 +2,8 @@ package cluster
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 
 	exutil "github.com/openshift/origin/test/extended/util"
@@ -41,12 +43,44 @@ func HasMaster(oc *exutil.CLI) bool {
 	return len(masterNodes.Items) > 0
 }
 
+// IsFipsEnabled reports whether FIPS mode is enabled on the cluster.
+// Check a worker node if FIPS is enabled if not able to check default to Kubeadmin file
 func IsFipsEnabled(oc *exutil.CLI) bool {
+	enabled, err := isFIPSFromNode(oc)
+	if err != nil {
+		e2e.Logf("FIPS check on the node failed, trying the install config: %v", err)
+		enabled, err = exutil.IsFIPS(oc.AdminKubeClient().CoreV1())
+		Expect(err).NotTo(HaveOccurred(), "can't determine FIPS mode: the node kernel check and the install config check both failed")
+		e2e.Logf("install config reports fips=%v", enabled)
+	}
+	return enabled
+}
+
+// isFIPSFromNode reports the FIPS mode of a schedulable Linux worker node by
+// reading the kernel indicator /proc/sys/crypto/fips_enabled in a node debug
+// container.
+func isFIPSFromNode(oc *exutil.CLI) (bool, error) {
 	nodes, err := compat_otp.GetSchedulableLinuxWorkerNodes(oc)
-	Expect(err).NotTo(HaveOccurred())
-	fips, err := compat_otp.DebugNodeWithChroot(oc, nodes[0].Name, "bash", "-c", "fips-mode-setup --check")
-	Expect(err).NotTo(HaveOccurred())
-	return strings.Contains(fips, "FIPS mode is enabled.")
+	if err != nil {
+		return false, fmt.Errorf("can't list schedulable Linux worker nodes: %w", err)
+	}
+	if len(nodes) == 0 {
+		return false, errors.New("no schedulable Linux worker node found")
+	}
+	fips, err := compat_otp.DebugNode(oc, nodes[0].Name, "cat", "/proc/sys/crypto/fips_enabled")
+	if err != nil {
+		return false, fmt.Errorf("can't read /proc/sys/crypto/fips_enabled on node %s: %w", nodes[0].Name, err)
+	}
+	// The debug helper joins stdout and stderr with a newline, and the debug pod
+	// writes its own messages to stderr. The sysctl value is the first line: "1"
+	// when FIPS mode is enabled, "0" when it is not.
+	value := strings.TrimSpace(strings.SplitN(fips, "\n", 2)[0])
+	if value != "0" && value != "1" {
+		return false, fmt.Errorf("unexpected output for /proc/sys/crypto/fips_enabled on node %s: %q", nodes[0].Name, fips)
+	}
+	enabled := value == "1"
+	e2e.Logf("fips_enabled=%v on node %s", enabled, nodes[0].Name)
+	return enabled, nil
 }
 
 // OIDCProvider for the cluster
