@@ -15,6 +15,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	e2e "k8s.io/kubernetes/test/e2e/framework"
 
+	"github.com/openshift/openshift-logging-e2e-tests/internal/receivers/splunk"
 	"github.com/openshift/openshift-logging-e2e-tests/internal/suite/labels"
 	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
 )
@@ -49,22 +50,22 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 		g.It("Author:anli-High-54980-Vector forward logs to Splunk 9.0 over HTTP[CLO]", g.Label(labels.ComponentCLO), func() {
 			oc.SetupProject()
 			splunkProject := oc.Namespace()
-			sp := splunkPodServer{
-				namespace: splunkProject,
-				name:      "default-http",
-				authType:  "http",
-				version:   "9.0",
+			sp := splunk.SplunkPodServer{
+				Namespace: splunkProject,
+				Name:      "default-http",
+				AuthType:  "http",
+				Version:   "9.0",
 			}
-			sp.init()
+			sp.Init()
 			// The secret used in CLF to splunk server
-			clfSecret := toSplunkSecret{
-				name:       "to-splunk-secret-54980",
-				namespace:  splunkProject,
-				hecToken:   sp.hecToken,
-				caFile:     "",
-				keyFile:    "",
-				certFile:   "",
-				passphrase: "",
+			clfSecret := splunk.ToSplunkSecret{
+				Name:       "to-splunk-secret-54980",
+				Namespace:  splunkProject,
+				HecToken:   sp.HecToken,
+				CaFile:     "",
+				KeyFile:    "",
+				CertFile:   "",
+				Passphrase: "",
 			}
 
 			clf := clusterlogforwarder{
@@ -81,14 +82,14 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			josnLogTemplate := filepath.Join(loggingBaseDir, "generatelog", "container_json_log_template.json")
 
 			g.By("Deploy splunk")
-			defer sp.destroy(oc)
-			sp.deploy(oc)
+			defer sp.Destroy(oc)
+			sp.Deploy(oc)
 
 			g.By("create clusterlogforwarder")
-			defer clfSecret.delete(oc)
-			clfSecret.create(oc)
+			defer clfSecret.Delete(oc)
+			clfSecret.Create(oc)
 			defer clf.delete(oc)
-			clf.create(oc, "URL=http://"+sp.serviceURL+":8088", "SECRET_NAME="+clfSecret.name, "INDEX=main")
+			clf.create(oc, "URL=http://"+sp.ServiceURL+":8088", "SECRET_NAME="+clfSecret.Name, "INDEX=main")
 
 			g.By("create log producer")
 			oc.SetupProject()
@@ -97,7 +98,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			o.Expect(err).NotTo(o.HaveOccurred())
 
 			g.By("check logs in splunk")
-			o.Expect(sp.anyLogFound()).To(o.BeTrue())
+			o.Expect(sp.AnyLogFound()).To(o.BeTrue())
 		})
 
 		// port=unknown - no data in BigQuery last 60 days
@@ -105,26 +106,26 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			oc.SetupProject()
 			splunkProject := oc.Namespace()
 			keysPath := filepath.Join("/tmp/temp" + getRandomString())
-			sp := splunkPodServer{
-				namespace:  splunkProject,
-				name:       "splunk-https",
-				authType:   "tls_serveronly",
-				version:    "8.2",
-				caFile:     keysPath + "/ca.crt",
-				keyFile:    keysPath + "/server.key",
-				certFile:   keysPath + "/server.crt",
-				passphrase: "",
+			sp := splunk.SplunkPodServer{
+				Namespace:  splunkProject,
+				Name:       "splunk-https",
+				AuthType:   "tls_serveronly",
+				Version:    "8.2",
+				CaFile:     keysPath + "/ca.crt",
+				KeyFile:    keysPath + "/server.key",
+				CertFile:   keysPath + "/server.crt",
+				Passphrase: "",
 			}
-			sp.init()
+			sp.Init()
 			// The secret used in CLF to splunk server
-			clfSecret := toSplunkSecret{
-				name:       "to-splunk-secret-56248",
-				namespace:  splunkProject,
-				hecToken:   sp.hecToken,
-				caFile:     keysPath + "/fake_ca.crt",
-				keyFile:    "",
-				certFile:   "",
-				passphrase: "",
+			clfSecret := splunk.ToSplunkSecret{
+				Name:       "to-splunk-secret-56248",
+				Namespace:  splunkProject,
+				HecToken:   sp.HecToken,
+				CaFile:     keysPath + "/fake_ca.crt",
+				KeyFile:    "",
+				CertFile:   "",
+				Passphrase: "",
 			}
 
 			josnLogTemplate := filepath.Join(loggingBaseDir, "generatelog", "container_json_log_template.json")
@@ -133,16 +134,16 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			defer exec.Command("rm", "-r", keysPath).Output()
 			err := os.MkdirAll(keysPath, 0o755)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			_, err = oc.AsAdmin().WithoutNamespace().Run("extract").Args("cm/kube-root-ca.crt", "-n", clfSecret.namespace, "--confirm", "--to="+keysPath).Output()
+			_, err = oc.AsAdmin().WithoutNamespace().Run("extract").Args("cm/kube-root-ca.crt", "-n", clfSecret.Namespace, "--confirm", "--to="+keysPath).Output()
 			o.Expect(err).NotTo(o.HaveOccurred())
-			err = os.Rename(keysPath+"/ca.crt", clfSecret.caFile)
+			err = os.Rename(keysPath+"/ca.crt", clfSecret.CaFile)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			cert := CertsConf{ServerName: sp.serviceName, Namespace: sp.namespace, PassPhrase: sp.passphrase}
+			cert := CertsConf{ServerName: sp.ServiceName, Namespace: sp.Namespace, PassPhrase: sp.Passphrase}
 			cert.Generate(oc, keysPath)
 
 			g.By("Deploy splunk")
-			defer sp.destroy(oc)
-			sp.deploy(oc)
+			defer sp.Destroy(oc)
+			sp.Deploy(oc)
 
 			g.By("create clusterlogforwarder")
 			clf := clusterlogforwarder{
@@ -155,10 +156,10 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 				collectInfrastructureLogs: true,
 				serviceAccountName:        "clf-" + getRandomString(),
 			}
-			defer clfSecret.delete(oc)
-			clfSecret.create(oc)
+			defer clfSecret.Delete(oc)
+			clfSecret.Create(oc)
 			defer clf.delete(oc)
-			clf.create(oc, "URL=https://"+sp.serviceURL+":8088", "SECRET_NAME="+clfSecret.name, "SKIP_VERIFY=true")
+			clf.create(oc, "URL=https://"+sp.ServiceURL+":8088", "SECRET_NAME="+clfSecret.Name, "SKIP_VERIFY=true")
 
 			g.By("create log producer")
 			oc.SetupProject()
@@ -167,7 +168,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			o.Expect(err).NotTo(o.HaveOccurred())
 
 			g.By("check logs in splunk")
-			o.Expect(sp.anyLogFound()).To(o.BeTrue())
+			o.Expect(sp.AnyLogFound()).To(o.BeTrue())
 		})
 
 		// port=unknown - no data in BigQuery last 60 days
@@ -175,26 +176,26 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			oc.SetupProject()
 			splunkProject := oc.Namespace()
 			keysPath := filepath.Join("/tmp/temp" + getRandomString())
-			sp := splunkPodServer{
-				namespace:  splunkProject,
-				name:       "splunk-https",
-				authType:   "tls_serveronly",
-				version:    "9.0",
-				caFile:     keysPath + "/ca.crt",
-				keyFile:    keysPath + "/server.key",
-				certFile:   keysPath + "/server.crt",
-				passphrase: "",
+			sp := splunk.SplunkPodServer{
+				Namespace:  splunkProject,
+				Name:       "splunk-https",
+				AuthType:   "tls_serveronly",
+				Version:    "9.0",
+				CaFile:     keysPath + "/ca.crt",
+				KeyFile:    keysPath + "/server.key",
+				CertFile:   keysPath + "/server.crt",
+				Passphrase: "",
 			}
-			sp.init()
+			sp.Init()
 			// The secret used in CLF to splunk server
-			clfSecret := toSplunkSecret{
-				name:       "to-splunk-secret-55976",
-				namespace:  splunkProject,
-				hecToken:   sp.hecToken,
-				caFile:     keysPath + "/ca.crt",
-				keyFile:    "",
-				certFile:   "",
-				passphrase: "",
+			clfSecret := splunk.ToSplunkSecret{
+				Name:       "to-splunk-secret-55976",
+				Namespace:  splunkProject,
+				HecToken:   sp.HecToken,
+				CaFile:     keysPath + "/ca.crt",
+				KeyFile:    "",
+				CertFile:   "",
+				Passphrase: "",
 			}
 
 			josnLogTemplate := filepath.Join(loggingBaseDir, "generatelog", "container_json_log_template.json")
@@ -203,12 +204,12 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			defer exec.Command("rm", "-r", keysPath).Output()
 			err := os.MkdirAll(keysPath, 0o755)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			cert := CertsConf{ServerName: sp.serviceName, Namespace: sp.namespace, PassPhrase: sp.passphrase}
+			cert := CertsConf{ServerName: sp.ServiceName, Namespace: sp.Namespace, PassPhrase: sp.Passphrase}
 			cert.Generate(oc, keysPath)
 
 			g.By("Deploy splunk")
-			defer sp.destroy(oc)
-			sp.deploy(oc)
+			defer sp.Destroy(oc)
+			sp.Deploy(oc)
 
 			g.By("create clusterlogforwarder")
 			clf := clusterlogforwarder{
@@ -221,10 +222,10 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 				collectInfrastructureLogs: true,
 				serviceAccountName:        "clf-" + getRandomString(),
 			}
-			defer clfSecret.delete(oc)
-			clfSecret.create(oc)
+			defer clfSecret.Delete(oc)
+			clfSecret.Create(oc)
 			defer clf.delete(oc)
-			clf.create(oc, "URL=https://"+sp.serviceURL+":8088", "SECRET_NAME="+clfSecret.name)
+			clf.create(oc, "URL=https://"+sp.ServiceURL+":8088", "SECRET_NAME="+clfSecret.Name)
 
 			g.By("create log producer")
 			oc.SetupProject()
@@ -233,7 +234,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			o.Expect(err).NotTo(o.HaveOccurred())
 
 			g.By("check logs in splunk")
-			o.Expect(sp.allTypeLogsFound()).To(o.BeTrue())
+			o.Expect(sp.AllTypeLogsFound()).To(o.BeTrue())
 		})
 
 		// port=unknown - no data in BigQuery last 60 days
@@ -241,25 +242,25 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			oc.SetupProject()
 			splunkProject := oc.Namespace()
 			keysPath := filepath.Join("/tmp/temp" + getRandomString())
-			sp := splunkPodServer{
-				namespace:  splunkProject,
-				name:       "splunk-https",
-				authType:   "tls_clientauth",
-				version:    "8.2",
-				caFile:     keysPath + "/ca.crt",
-				keyFile:    keysPath + "/server.key",
-				certFile:   keysPath + "/server.crt",
-				passphrase: "aosqetmp",
+			sp := splunk.SplunkPodServer{
+				Namespace:  splunkProject,
+				Name:       "splunk-https",
+				AuthType:   "tls_clientauth",
+				Version:    "8.2",
+				CaFile:     keysPath + "/ca.crt",
+				KeyFile:    keysPath + "/server.key",
+				CertFile:   keysPath + "/server.crt",
+				Passphrase: "aosqetmp",
 			}
-			sp.init()
-			clfSecret := toSplunkSecret{
-				name:       "to-splunk-secret-54978",
-				namespace:  splunkProject,
-				hecToken:   sp.hecToken,
-				caFile:     keysPath + "/ca.crt",
-				keyFile:    keysPath + "/client.key",
-				certFile:   keysPath + "/client.crt",
-				passphrase: sp.passphrase,
+			sp.Init()
+			clfSecret := splunk.ToSplunkSecret{
+				Name:       "to-splunk-secret-54978",
+				Namespace:  splunkProject,
+				HecToken:   sp.HecToken,
+				CaFile:     keysPath + "/ca.crt",
+				KeyFile:    keysPath + "/client.key",
+				CertFile:   keysPath + "/client.crt",
+				Passphrase: sp.Passphrase,
 			}
 
 			clf := clusterlogforwarder{
@@ -279,18 +280,18 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			defer exec.Command("rm", "-r", keysPath).Output()
 			err := os.MkdirAll(keysPath, 0o755)
 			o.Expect(err).NotTo(o.HaveOccurred())
-			cert := CertsConf{ServerName: sp.serviceName, Namespace: sp.namespace, PassPhrase: sp.passphrase}
+			cert := CertsConf{ServerName: sp.ServiceName, Namespace: sp.Namespace, PassPhrase: sp.Passphrase}
 			cert.Generate(oc, keysPath)
 
 			g.By("Deploy splunk")
-			defer sp.destroy(oc)
-			sp.deploy(oc)
+			defer sp.Destroy(oc)
+			sp.Deploy(oc)
 
 			g.By("create clusterlogforwarder")
-			defer clfSecret.delete(oc)
-			clfSecret.create(oc)
+			defer clfSecret.Delete(oc)
+			clfSecret.Create(oc)
 			defer clf.delete(oc)
-			clf.create(oc, "URL=https://"+sp.serviceURL+":8088", "SECRET_NAME="+clfSecret.name)
+			clf.create(oc, "URL=https://"+sp.ServiceURL+":8088", "SECRET_NAME="+clfSecret.Name)
 
 			g.By("create log producer")
 			oc.SetupProject()
@@ -299,7 +300,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			o.Expect(err).NotTo(o.HaveOccurred())
 
 			g.By("check logs in splunk")
-			o.Expect(sp.anyLogFound()).To(o.BeTrue())
+			o.Expect(sp.AnyLogFound()).To(o.BeTrue())
 		})
 
 		// port=unknown - no data in BigQuery last 60 days
@@ -307,25 +308,25 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			oc.SetupProject()
 			splunkProject := oc.Namespace()
 			keysPath := filepath.Join("/tmp/temp" + getRandomString())
-			sp := splunkPodServer{
-				namespace:  splunkProject,
-				name:       "splunk-https",
-				authType:   "tls_clientauth",
-				version:    "9.0",
-				caFile:     keysPath + "/ca.crt",
-				keyFile:    keysPath + "/server.key",
-				certFile:   keysPath + "/server.crt",
-				passphrase: "",
+			sp := splunk.SplunkPodServer{
+				Namespace:  splunkProject,
+				Name:       "splunk-https",
+				AuthType:   "tls_clientauth",
+				Version:    "9.0",
+				CaFile:     keysPath + "/ca.crt",
+				KeyFile:    keysPath + "/server.key",
+				CertFile:   keysPath + "/server.crt",
+				Passphrase: "",
 			}
-			sp.init()
-			clfSecret := toSplunkSecret{
-				name:       "to-splunk-secret-54979",
-				namespace:  splunkProject,
-				hecToken:   sp.hecToken,
-				caFile:     keysPath + "/ca.crt",
-				keyFile:    keysPath + "/client.key",
-				certFile:   keysPath + "/client.crt",
-				passphrase: "",
+			sp.Init()
+			clfSecret := splunk.ToSplunkSecret{
+				Name:       "to-splunk-secret-54979",
+				Namespace:  splunkProject,
+				HecToken:   sp.HecToken,
+				CaFile:     keysPath + "/ca.crt",
+				KeyFile:    keysPath + "/client.key",
+				CertFile:   keysPath + "/client.crt",
+				Passphrase: "",
 			}
 			clf := clusterlogforwarder{
 				name:                      "clf-54979",
@@ -345,18 +346,18 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			err := os.MkdirAll(keysPath, 0o755)
 			o.Expect(err).NotTo(o.HaveOccurred())
 
-			cert := CertsConf{ServerName: sp.serviceURL, Namespace: sp.namespace, PassPhrase: ""}
+			cert := CertsConf{ServerName: sp.ServiceURL, Namespace: sp.Namespace, PassPhrase: ""}
 			cert.Generate(oc, keysPath)
 
 			g.By("Deploy splunk")
-			defer sp.destroy(oc)
-			sp.deploy(oc)
+			defer sp.Destroy(oc)
+			sp.Deploy(oc)
 
 			g.By("create clusterlogforwarder")
-			defer clfSecret.delete(oc)
-			clfSecret.create(oc)
+			defer clfSecret.Delete(oc)
+			clfSecret.Create(oc)
 			defer clf.delete(oc)
-			clf.create(oc, "URL=https://"+sp.serviceURL+":8088", "SECRET_NAME="+clfSecret.name)
+			clf.create(oc, "URL=https://"+sp.ServiceURL+":8088", "SECRET_NAME="+clfSecret.Name)
 
 			g.By("create log producer")
 			oc.SetupProject()
@@ -365,7 +366,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			o.Expect(err).NotTo(o.HaveOccurred())
 
 			g.By("check logs in splunk")
-			o.Expect(sp.anyLogFound()).To(o.BeTrue())
+			o.Expect(sp.AnyLogFound()).To(o.BeTrue())
 		})
 	})
 
@@ -392,18 +393,18 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 		g.It("Author:anli-High-71028-Forward logs to Splunk index by setting indexName[CLO]", g.Label(labels.ComponentCLO), func() {
 			oc.SetupProject()
 			splunkProject := oc.Namespace()
-			sp := splunkPodServer{
-				namespace: splunkProject,
-				name:      "default-http",
-				authType:  "http",
-				version:   "9.0",
+			sp := splunk.SplunkPodServer{
+				Namespace: splunkProject,
+				Name:      "default-http",
+				AuthType:  "http",
+				Version:   "9.0",
 			}
-			sp.init()
+			sp.Init()
 			indexName := "custom-index-" + getRandomString()
 			compat_otp.By("Deploy splunk")
-			defer sp.destroy(oc)
-			sp.deploy(oc)
-			errIndex := sp.createIndexes(oc, indexName)
+			defer sp.Destroy(oc)
+			sp.Deploy(oc)
+			errIndex := sp.CreateIndexes(oc, indexName)
 			o.Expect(errIndex).NotTo(o.HaveOccurred())
 
 			compat_otp.By("create log producer")
@@ -413,10 +414,10 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			err := oc.WithoutNamespace().Run("new-app").Args("-n", appProj, "-f", josnLogTemplate).Execute()
 			o.Expect(err).NotTo(o.HaveOccurred())
 
-			clfSecret := toSplunkSecret{
-				name:      "splunk-secret-71028",
-				namespace: splunkProject,
-				hecToken:  sp.hecToken,
+			clfSecret := splunk.ToSplunkSecret{
+				Name:      "splunk-secret-71028",
+				Namespace: splunkProject,
+				HecToken:  sp.HecToken,
 			}
 			clf := clusterlogforwarder{
 				name:                      "clf-71028",
@@ -430,15 +431,15 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			}
 
 			compat_otp.By("create clusterlogforwarder")
-			defer clfSecret.delete(oc)
-			clfSecret.create(oc)
+			defer clfSecret.Delete(oc)
+			clfSecret.Create(oc)
 			defer clf.delete(oc)
-			clf.create(oc, "URL=http://"+sp.serviceURL+":8088", "SECRET_NAME="+clfSecret.name, "INDEX="+indexName)
+			clf.create(oc, "URL=http://"+sp.ServiceURL+":8088", "SECRET_NAME="+clfSecret.Name, "INDEX="+indexName)
 
 			compat_otp.By("check logs in splunk")
 			for _, logType := range []string{"application", "audit", "infrastructure"} {
-				o.Expect(sp.checkLogs("index=\""+indexName+"\" log_type=\""+logType+"\"")).To(o.BeTrue(), "can't find "+logType+" logs in "+indexName+" index")
-				r, e := sp.searchLogs("index=\"main\" log_type=\"" + logType + "\"")
+				o.Expect(sp.CheckLogs("index=\""+indexName+"\" log_type=\""+logType+"\"")).To(o.BeTrue(), "can't find "+logType+" logs in "+indexName+" index")
+				r, e := sp.SearchLogs("index=\"main\" log_type=\"" + logType + "\"")
 				o.Expect(e).NotTo(o.HaveOccurred())
 				o.Expect(r.Results).Should(o.BeEmpty(), "find "+logType+" logs in default index, this is not expected")
 			}
@@ -455,17 +456,17 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 
 			oc.SetupProject()
 			splunkProject := oc.Namespace()
-			sp := splunkPodServer{
-				namespace: splunkProject,
-				name:      "default-http",
-				authType:  "http",
-				version:   "9.0",
+			sp := splunk.SplunkPodServer{
+				Namespace: splunkProject,
+				Name:      "default-http",
+				AuthType:  "http",
+				Version:   "9.0",
 			}
-			sp.init()
+			sp.Init()
 
 			compat_otp.By("Deploy splunk")
-			defer sp.destroy(oc)
-			sp.deploy(oc)
+			defer sp.Destroy(oc)
+			sp.Deploy(oc)
 			var indexes []string
 			namespaces, err := oc.AdminKubeClient().CoreV1().Namespaces().List(context.Background(), metav1.ListOptions{})
 			o.Expect(err).NotTo(o.HaveOccurred())
@@ -474,13 +475,13 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 					indexes = append(indexes, ns.Name)
 				}
 			}
-			errIndex := sp.createIndexes(oc, indexes...)
+			errIndex := sp.CreateIndexes(oc, indexes...)
 			o.Expect(errIndex).NotTo(o.HaveOccurred())
 
-			clfSecret := toSplunkSecret{
-				name:      "splunk-secret-71029",
-				namespace: splunkProject,
-				hecToken:  sp.hecToken,
+			clfSecret := splunk.ToSplunkSecret{
+				Name:      "splunk-secret-71029",
+				Namespace: splunkProject,
+				HecToken:  sp.HecToken,
 			}
 			clf := clusterlogforwarder{
 				name:                      "clf-71029",
@@ -494,26 +495,26 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			}
 
 			compat_otp.By("create clusterlogforwarder")
-			defer clfSecret.delete(oc)
-			clfSecret.create(oc)
+			defer clfSecret.Delete(oc)
+			clfSecret.Create(oc)
 			defer clf.delete(oc)
-			clf.create(oc, "URL=http://"+sp.serviceURL+":8088", "SECRET_NAME="+clfSecret.name, "INDEX={.kubernetes.namespace_name||\"\"}")
+			clf.create(oc, "URL=http://"+sp.ServiceURL+":8088", "SECRET_NAME="+clfSecret.Name, "INDEX={.kubernetes.namespace_name||\"\"}")
 
 			compat_otp.By("check logs in splunk")
 			// not all of the projects in cluster have container logs, so here only check some of the projects
 			// container logs should only be stored in the index named as it's Namespace name
 			for _, index := range []string{appProj, "openshift-cluster-version", "openshift-dns", "openshift-ingress", "openshift-monitoring"} {
-				o.Expect(sp.checkLogs("index=\""+index+"\"")).To(o.BeTrue(), "can't find logs in "+index+" index")
-				r, e := sp.searchLogs("index=\"" + index + "\" kubernetes.namespace_name!=\"" + index + "\"")
+				o.Expect(sp.CheckLogs("index=\""+index+"\"")).To(o.BeTrue(), "can't find logs in "+index+" index")
+				r, e := sp.SearchLogs("index=\"" + index + "\" kubernetes.namespace_name!=\"" + index + "\"")
 				o.Expect(e).NotTo(o.HaveOccurred())
 				o.Expect(r.Results).Should(o.BeEmpty(), "find logs from other namespaces in "+index+" index, this is not expected")
-				r, e = sp.searchLogs("index!=\"" + index + "\" kubernetes.namespace_name=\"" + index + "\"")
+				r, e = sp.SearchLogs("index!=\"" + index + "\" kubernetes.namespace_name=\"" + index + "\"")
 				o.Expect(e).NotTo(o.HaveOccurred())
 				o.Expect(r.Results).Should(o.BeEmpty(), "find logs from project "+index+" in other indexes, this is not expected")
 			}
 			// audit logs and journal logs should be stored in the default index, which is named main
 			for _, logType := range []string{"audit", "infrastructure"} {
-				o.Expect(sp.checkLogs("index=\"main\" log_type=\""+logType+"\"")).To(o.BeTrue(), "can't find "+logType+" logs in main index")
+				o.Expect(sp.CheckLogs("index=\"main\" log_type=\""+logType+"\"")).To(o.BeTrue(), "can't find "+logType+" logs in main index")
 			}
 		})
 
@@ -528,26 +529,26 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 
 			oc.SetupProject()
 			splunkProject := oc.Namespace()
-			sp := splunkPodServer{
-				namespace: splunkProject,
-				name:      "default-http",
-				authType:  "http",
-				version:   "9.0",
+			sp := splunk.SplunkPodServer{
+				Namespace: splunkProject,
+				Name:      "default-http",
+				AuthType:  "http",
+				Version:   "9.0",
 			}
-			sp.init()
+			sp.Init()
 
 			compat_otp.By("Deploy splunk")
-			defer sp.destroy(oc)
-			sp.deploy(oc)
+			defer sp.Destroy(oc)
+			sp.Deploy(oc)
 
 			index := "multi_splunk-indexes_71031"
-			errIndex := sp.createIndexes(oc, index)
+			errIndex := sp.CreateIndexes(oc, index)
 			o.Expect(errIndex).NotTo(o.HaveOccurred())
 
-			clfSecret := toSplunkSecret{
-				name:      "splunk-secret-71031",
-				namespace: splunkProject,
-				hecToken:  sp.hecToken,
+			clfSecret := splunk.ToSplunkSecret{
+				Name:      "splunk-secret-71031",
+				Namespace: splunkProject,
+				HecToken:  sp.HecToken,
 			}
 			clf := clusterlogforwarder{
 				name:                      "clf-71031",
@@ -560,24 +561,24 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			}
 
 			compat_otp.By("create clusterlogforwarder")
-			defer clfSecret.delete(oc)
-			clfSecret.create(oc)
+			defer clfSecret.Delete(oc)
+			clfSecret.Create(oc)
 			defer clf.delete(oc)
 			// The filter must be in the initial spec. Patching it in after create lets the first
 			// collector rollout forward unlabeled logs, which land in the default index.
 			filters := `[{"name": "labels", "type": "openshiftLabels", "openshiftLabels": {"test": "` + index + `"}}]`
-			clf.create(oc, "URL=http://"+sp.serviceURL+":8088", "SECRET_NAME="+clfSecret.name, "INDEX={.openshift.labels.test||\"\"}", "FILTERS="+filters, `FILTER_REFS=["labels"]`)
+			clf.create(oc, "URL=http://"+sp.ServiceURL+":8088", "SECRET_NAME="+clfSecret.Name, "INDEX={.openshift.labels.test||\"\"}", "FILTERS="+filters, `FILTER_REFS=["labels"]`)
 			clf.waitForCollectorPodsReady(oc)
 
 			// sleep 10 seconds for collector pods to send logs to splunk
 			time.Sleep(10 * time.Second)
 			compat_otp.By("check logs in splunk")
 			for _, logType := range []string{"infrastructure", "application", "audit"} {
-				o.Expect(sp.checkLogs("index=\""+index+"\" log_type=\""+logType+"\"")).To(o.BeTrue(), "can't find "+logType+" logs in "+index+" index")
+				o.Expect(sp.CheckLogs("index=\""+index+"\" log_type=\""+logType+"\"")).To(o.BeTrue(), "can't find "+logType+" logs in "+index+" index")
 			}
 
 			for _, logType := range []string{"application", "infrastructure", "audit"} {
-				r, e := sp.searchLogs("index=\"main\" log_type=\"" + logType + "\"")
+				r, e := sp.SearchLogs("index=\"main\" log_type=\"" + logType + "\"")
 				o.Expect(e).NotTo(o.HaveOccurred())
 				o.Expect(r.Results).Should(o.BeEmpty(), "find "+logType+" logs in default index, this is not expected")
 			}
@@ -594,26 +595,26 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 
 			oc.SetupProject()
 			splunkProject := oc.Namespace()
-			sp := splunkPodServer{
-				namespace: splunkProject,
-				name:      "default-http",
-				authType:  "http",
-				version:   "9.0",
+			sp := splunk.SplunkPodServer{
+				Namespace: splunkProject,
+				Name:      "default-http",
+				AuthType:  "http",
+				Version:   "9.0",
 			}
-			sp.init()
+			sp.Init()
 
 			compat_otp.By("Deploy splunk")
-			defer sp.destroy(oc)
-			sp.deploy(oc)
+			defer sp.Destroy(oc)
+			sp.Deploy(oc)
 
 			index := "logging-OCP_71035"
-			errIndex := sp.createIndexes(oc, index)
+			errIndex := sp.CreateIndexes(oc, index)
 			o.Expect(errIndex).NotTo(o.HaveOccurred())
 
-			clfSecret := toSplunkSecret{
-				name:      "splunk-secret-71035",
-				namespace: splunkProject,
-				hecToken:  sp.hecToken,
+			clfSecret := splunk.ToSplunkSecret{
+				Name:      "splunk-secret-71035",
+				Namespace: splunkProject,
+				HecToken:  sp.HecToken,
 			}
 			clf := clusterlogforwarder{
 				name:                      "clf-71035",
@@ -627,24 +628,24 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			}
 
 			compat_otp.By("create clusterlogforwarder")
-			defer clfSecret.delete(oc)
-			clfSecret.create(oc)
+			defer clfSecret.Delete(oc)
+			clfSecret.Create(oc)
 			defer clf.delete(oc)
-			clf.create(oc, "URL=http://"+sp.serviceURL+":8088", "SECRET_NAME="+clfSecret.name, "INDEX={.kubernetes.labels.\"test.logging.io/logging.qe-test-label\"||\"\"}")
+			clf.create(oc, "URL=http://"+sp.ServiceURL+":8088", "SECRET_NAME="+clfSecret.Name, "INDEX={.kubernetes.labels.\"test.logging.io/logging.qe-test-label\"||\"\"}")
 
 			compat_otp.By("check logs in splunk")
 			// logs from project appProj should be stored in 'logging-OCP_71035', other logs should be in default index
-			o.Expect(sp.checkLogs("index=\""+index+"\"")).To(o.BeTrue(), "can't find logs in "+index+" index")
-			r, e := sp.searchLogs("index=\"" + index + "\", kubernetes.namespace_name!=\"" + appProj + "\"")
+			o.Expect(sp.CheckLogs("index=\""+index+"\"")).To(o.BeTrue(), "can't find logs in "+index+" index")
+			r, e := sp.SearchLogs("index=\"" + index + "\", kubernetes.namespace_name!=\"" + appProj + "\"")
 			o.Expect(e).NotTo(o.HaveOccurred())
 			o.Expect(r.Results).Should(o.BeEmpty(), "find logs from other namespaces in "+index+" index, this is not expected")
-			r, e = sp.searchLogs("index!=\"" + index + "\", kubernetes.namespace_name=\"" + appProj + "\"")
+			r, e = sp.SearchLogs("index!=\"" + index + "\", kubernetes.namespace_name=\"" + appProj + "\"")
 			o.Expect(e).NotTo(o.HaveOccurred())
 			o.Expect(r.Results).Should(o.BeEmpty(), "find logs from project "+appProj+" in other indexes, this is not expected")
 
 			for _, logType := range []string{"audit", "infrastructure"} {
-				o.Expect(sp.checkLogs("index=\"main\", log_type=\""+logType+"\"")).To(o.BeTrue(), "can't find "+logType+" logs in main index")
-				r, e := sp.searchLogs("index=\"" + index + "\", log_type=\"" + logType + "\"")
+				o.Expect(sp.CheckLogs("index=\"main\", log_type=\""+logType+"\"")).To(o.BeTrue(), "can't find "+logType+" logs in main index")
+				r, e := sp.SearchLogs("index=\"" + index + "\", log_type=\"" + logType + "\"")
 				o.Expect(e).NotTo(o.HaveOccurred())
 				o.Expect(r.Results).Should(o.BeEmpty(), "find "+logType+" logs in "+index+" index, this is not expected")
 			}
@@ -661,25 +662,25 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 
 			oc.SetupProject()
 			splunkProject := oc.Namespace()
-			sp := splunkPodServer{
-				namespace: splunkProject,
-				name:      "default-http",
-				authType:  "http",
-				version:   "9.0",
+			sp := splunk.SplunkPodServer{
+				Namespace: splunkProject,
+				Name:      "default-http",
+				AuthType:  "http",
+				Version:   "9.0",
 			}
-			sp.init()
+			sp.Init()
 
 			compat_otp.By("Deploy splunk")
-			defer sp.destroy(oc)
-			sp.deploy(oc)
-			o.Expect(sp.createIndexes(oc, appProj)).NotTo(o.HaveOccurred())
+			defer sp.Destroy(oc)
+			sp.Deploy(oc)
+			o.Expect(sp.CreateIndexes(oc, appProj)).NotTo(o.HaveOccurred())
 			// openshift-monitoring has pods on every cluster. The OLM namespace has none on a hosted cluster, where OLM runs in the control plane.
-			o.Expect(sp.createIndexes(oc, "openshift-monitoring")).NotTo(o.HaveOccurred())
+			o.Expect(sp.CreateIndexes(oc, "openshift-monitoring")).NotTo(o.HaveOccurred())
 
-			clfSecret := toSplunkSecret{
-				name:      "splunk-secret-71322",
-				namespace: splunkProject,
-				hecToken:  sp.hecToken,
+			clfSecret := splunk.ToSplunkSecret{
+				Name:      "splunk-secret-71322",
+				Namespace: splunkProject,
+				HecToken:  sp.HecToken,
 			}
 			clf := clusterlogforwarder{
 				name:                      "clf-71322",
@@ -693,15 +694,15 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			}
 
 			compat_otp.By("create clusterlogforwarder")
-			defer clfSecret.delete(oc)
-			clfSecret.create(oc)
+			defer clfSecret.Delete(oc)
+			clfSecret.Create(oc)
 			defer clf.delete(oc)
-			clf.create(oc, "URL=http://"+sp.serviceURL+":8088", "SECRET_NAME="+clfSecret.name, "INDEX={.kubernetes.namespace_name||\"main\"}")
+			clf.create(oc, "URL=http://"+sp.ServiceURL+":8088", "SECRET_NAME="+clfSecret.Name, "INDEX={.kubernetes.namespace_name||\"main\"}")
 
 			compat_otp.By("verify logs can are found in namespace_name index")
 			allFound := true
 			for _, logIndex := range []string{appProj, "openshift-monitoring"} {
-				if sp.checkLogs("index=" + logIndex) {
+				if sp.CheckLogs("index=" + logIndex) {
 					e2e.Logf("found logs in index %s", logIndex)
 				} else {
 					e2e.Logf("can not find logs in index %s", logIndex)
@@ -713,7 +714,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			compat_otp.By("verify infra and audit logs are send to main index")
 			allFound = true
 			for _, logType := range []string{"audit", "infrastructure"} {
-				if sp.checkLogs(`index="main" log_type="` + logType + `"`) {
+				if sp.CheckLogs(`index="main" log_type="` + logType + `"`) {
 					e2e.Logf("found logs %s in index main", logType)
 				} else {
 					e2e.Logf("Can not find logs %s in index main ", logType)
@@ -731,35 +732,35 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 
 			g.By("Deploy splunk server")
 			// define splunk deployment
-			sp := splunkPodServer{
-				namespace: splunkProject,
-				name:      "splunk-http",
-				authType:  "http",
-				version:   "9.0",
+			sp := splunk.SplunkPodServer{
+				Namespace: splunkProject,
+				Name:      "splunk-http",
+				AuthType:  "http",
+				Version:   "9.0",
 			}
-			sp.init()
+			sp.Init()
 
-			defer sp.destroy(oc)
-			sp.deploy(oc)
+			defer sp.Destroy(oc)
+			sp.Deploy(oc)
 
 			g.By("create clusterlogforwarder/instance")
 			// The secret used in CLF to splunk server
-			clfSecret := toSplunkSecret{
-				name:       "to-splunk-secret-68303",
-				namespace:  clfNS,
-				hecToken:   sp.hecToken,
-				caFile:     "",
-				keyFile:    "",
-				certFile:   "",
-				passphrase: "",
+			clfSecret := splunk.ToSplunkSecret{
+				Name:       "to-splunk-secret-68303",
+				Namespace:  clfNS,
+				HecToken:   sp.HecToken,
+				CaFile:     "",
+				KeyFile:    "",
+				CertFile:   "",
+				Passphrase: "",
 			}
-			defer clfSecret.delete(oc)
-			clfSecret.create(oc)
+			defer clfSecret.Delete(oc)
+			clfSecret.Create(oc)
 			clf := clusterlogforwarder{
 				name:                      "http-to-splunk",
 				namespace:                 clfNS,
 				templateFile:              filepath.Join(loggingBaseDir, "observability.openshift.io_clusterlogforwarder", "httpserver-to-splunk.yaml"),
-				secretName:                clfSecret.name,
+				secretName:                clfSecret.Name,
 				serviceAccountName:        "clf-" + getRandomString(),
 				waitForPodReady:           true,
 				collectAuditLogs:          false,
@@ -767,7 +768,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 				collectInfrastructureLogs: false,
 			}
 			defer clf.delete(oc)
-			clf.create(oc, "URL=http://"+sp.serviceURL+":8088")
+			clf.create(oc, "URL=http://"+sp.ServiceURL+":8088")
 
 			g.By("send data to httpservers")
 			o.Expect(postDataToHttpserver(oc, "https://"+clf.name+"-httpserver1."+clfNS+".svc:8081", `{"test data" : "from httpserver1"}`)).To(o.BeTrue())
@@ -775,29 +776,29 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			o.Expect(postDataToHttpserver(oc, "https://"+clf.name+"-httpserver3."+clfNS+".svc:8083", `{"test data" : "from httpserver3"}`)).To(o.BeTrue())
 
 			g.By("check logs in splunk")
-			o.Expect(sp.auditLogFound()).To(o.BeTrue())
+			o.Expect(sp.AuditLogFound()).To(o.BeTrue())
 		})
 
 		// port=unknown - no data in BigQuery last 60 days
 		g.It("Author:anli-Medium-75386-ClusterLogForwarder input validation testing.[CLO]", g.Label(labels.ComponentCLO), func() {
 			oc.SetupProject()
 			splunkProject := oc.Namespace()
-			sp := splunkPodServer{
-				namespace: splunkProject,
-				name:      "default-http",
-				authType:  "http",
-				version:   "9.0",
+			sp := splunk.SplunkPodServer{
+				Namespace: splunkProject,
+				Name:      "default-http",
+				AuthType:  "http",
+				Version:   "9.0",
 			}
-			sp.init()
+			sp.Init()
 
 			compat_otp.By("Deploy splunk")
-			defer sp.destroy(oc)
-			sp.deploy(oc)
+			defer sp.Destroy(oc)
+			sp.Deploy(oc)
 
-			clfSecret := toSplunkSecret{
-				name:      "splunk-secret-75386",
-				namespace: splunkProject,
-				hecToken:  sp.hecToken,
+			clfSecret := splunk.ToSplunkSecret{
+				Name:      "splunk-secret-75386",
+				Namespace: splunkProject,
+				HecToken:  sp.HecToken,
 			}
 			clf := clusterlogforwarder{
 				name:                      "clf-75386",
@@ -811,10 +812,10 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			}
 
 			compat_otp.By("create clusterlogforwarder")
-			defer clfSecret.delete(oc)
-			clfSecret.create(oc)
+			defer clfSecret.Delete(oc)
+			clfSecret.Create(oc)
 			defer clf.delete(oc)
-			clf.create(oc, "URL=http://"+sp.serviceURL+":8088", "SECRET_NAME="+clfSecret.name, "INDEX={.kubernetes.non_existing.key||\"\"}")
+			clf.create(oc, "URL=http://"+sp.ServiceURL+":8088", "SECRET_NAME="+clfSecret.Name, "INDEX={.kubernetes.non_existing.key||\"\"}")
 
 			compat_otp.By("update CLF to set invalid glob for namespace")
 			patch := `[{"op":"add","path":"/spec/inputs","value":[{"name":"new-app","type":"application","application":{"excludes":[{"namespace":"invalid-name@"}],"includes":[{"namespace":"tes*t"}]}}]},{"op":"replace","path":"/spec/pipelines/0/inputRefs","value":["new-app"]}]`
@@ -847,22 +848,22 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 		g.It("Author:qitang-Medium-75390-CLF should be rejected and show error message if the filters are invalid[CLO]", g.Label(labels.ComponentCLO), func() {
 			oc.SetupProject()
 			splunkProject := oc.Namespace()
-			sp := splunkPodServer{
-				namespace: splunkProject,
-				name:      "default-http",
-				authType:  "http",
-				version:   "9.0",
+			sp := splunk.SplunkPodServer{
+				Namespace: splunkProject,
+				Name:      "default-http",
+				AuthType:  "http",
+				Version:   "9.0",
 			}
-			sp.init()
+			sp.Init()
 
 			compat_otp.By("Deploy splunk")
-			defer sp.destroy(oc)
-			sp.deploy(oc)
+			defer sp.Destroy(oc)
+			sp.Deploy(oc)
 
-			clfSecret := toSplunkSecret{
-				name:      "splunk-secret-75390",
-				namespace: splunkProject,
-				hecToken:  sp.hecToken,
+			clfSecret := splunk.ToSplunkSecret{
+				Name:      "splunk-secret-75390",
+				Namespace: splunkProject,
+				HecToken:  sp.HecToken,
 			}
 			clf := clusterlogforwarder{
 				name:                      "clf-75390",
@@ -876,10 +877,10 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			}
 
 			compat_otp.By("create clusterlogforwarder")
-			defer clfSecret.delete(oc)
-			clfSecret.create(oc)
+			defer clfSecret.Delete(oc)
+			clfSecret.Create(oc)
 			defer clf.delete(oc)
-			clf.create(oc, "URL=http://"+sp.serviceURL+":8088", "SECRET_NAME="+clfSecret.name)
+			clf.create(oc, "URL=http://"+sp.ServiceURL+":8088", "SECRET_NAME="+clfSecret.Name)
 
 			compat_otp.By("verfy clf without drop spec is rejected")
 			patch := `[{"op":"add","path":"/spec/filters","value":[{"name":"drop-logs","type":"drop"}]},{"op":"add","path":"/spec/pipelines/0/filterRefs","value":["drop-logs"]}]`
@@ -926,22 +927,22 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 		g.It("Author:anli-High-81855-Vector forward logs to Splunk - customized source[CLO]", g.Label(labels.ComponentCLO), func() {
 			oc.SetupProject()
 			splunkProject := oc.Namespace()
-			sp := splunkPodServer{
-				namespace: splunkProject,
-				name:      "default-http",
-				authType:  "http",
-				version:   "9.0",
+			sp := splunk.SplunkPodServer{
+				Namespace: splunkProject,
+				Name:      "default-http",
+				AuthType:  "http",
+				Version:   "9.0",
 			}
-			sp.init()
+			sp.Init()
 			// The secret used in CLF to splunk server
-			clfSecret := toSplunkSecret{
-				name:       "to-splunk-secret-81855",
-				namespace:  splunkProject,
-				hecToken:   sp.hecToken,
-				caFile:     "",
-				keyFile:    "",
-				certFile:   "",
-				passphrase: "",
+			clfSecret := splunk.ToSplunkSecret{
+				Name:       "to-splunk-secret-81855",
+				Namespace:  splunkProject,
+				HecToken:   sp.HecToken,
+				CaFile:     "",
+				KeyFile:    "",
+				CertFile:   "",
+				Passphrase: "",
 			}
 
 			clf := clusterlogforwarder{
@@ -958,14 +959,14 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			josnLogTemplate := filepath.Join(loggingBaseDir, "generatelog", "container_json_log_template.json")
 
 			g.By("Deploy splunk")
-			defer sp.destroy(oc)
-			sp.deploy(oc)
+			defer sp.Destroy(oc)
+			sp.Deploy(oc)
 
 			g.By("create clusterlogforwarder")
-			defer clfSecret.delete(oc)
-			clfSecret.create(oc)
+			defer clfSecret.Delete(oc)
+			clfSecret.Create(oc)
 			defer clf.delete(oc)
-			clf.create(oc, "URL=http://"+sp.serviceURL+":8088", "SECRET_NAME="+clfSecret.name, "INDEX=main")
+			clf.create(oc, "URL=http://"+sp.ServiceURL+":8088", "SECRET_NAME="+clfSecret.Name, "INDEX=main")
 
 			g.By("create log producer")
 			oc.SetupProject()
@@ -975,23 +976,23 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 
 			g.By("check the default logs source in splunk")
 			// For journal log: the source=comm name
-			o.Expect(sp.checkLogs("source IN (ovs-vswitchd,kubenswrapper,crio,system)")).To(o.BeTrue())
+			o.Expect(sp.CheckLogs("source IN (ovs-vswitchd,kubenswrapper,crio,system)")).To(o.BeTrue())
 			// For container Logs:  source=projectName+podName+ContainerName
-			o.Expect(sp.checkLogs("source=" + appProj + "*")).To(o.BeTrue())
+			o.Expect(sp.CheckLogs("source=" + appProj + "*")).To(o.BeTrue())
 			// A hosted cluster has no audit logs of the API servers on its nodes.
 			if !compat_otp.IsHypershiftHostedCluster(oc) {
-				o.Expect(sp.checkLogs("source=kubeAPI")).To(o.BeTrue())
-				o.Expect(sp.checkLogs("source=openshiftAPI")).To(o.BeTrue())
+				o.Expect(sp.CheckLogs("source=kubeAPI")).To(o.BeTrue())
+				o.Expect(sp.CheckLogs("source=openshiftAPI")).To(o.BeTrue())
 			}
-			o.Expect(sp.checkLogs("source=auditd")).To(o.BeTrue())
+			o.Expect(sp.CheckLogs("source=auditd")).To(o.BeTrue())
 
 			patch := `[{"op": "add", "path": "/spec/outputs/0/splunk/source", "value": "{.log_type||\"logcollector\"}"}]`
 			clf.update(oc, "", patch, "--type=json")
 
 			g.By("check customized logs source is logType in splunk")
-			o.Expect(sp.checkLogs("source=infrastructure")).To(o.BeTrue())
-			o.Expect(sp.checkLogs("source=application")).To(o.BeTrue())
-			o.Expect(sp.checkLogs("source=audit")).To(o.BeTrue())
+			o.Expect(sp.CheckLogs("source=infrastructure")).To(o.BeTrue())
+			o.Expect(sp.CheckLogs("source=application")).To(o.BeTrue())
+			o.Expect(sp.CheckLogs("source=audit")).To(o.BeTrue())
 		})
 	})
 })
