@@ -174,7 +174,7 @@ var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
 		promToken := getSAToken(oc, "prometheus-k8s", "openshift-monitoring")
 		g.By("check metrics exposed by collector")
 		for _, job := range []string{clf.name, "logfilesmetricexporter"} {
-			checkMetric(oc, promToken, "{job=\""+job+"\"}", 3)
+			checkMetric(oc, promToken, "{job=\""+job+"\"}", 6)
 		}
 		for _, metric := range []string{"log_logged_bytes_total", "vector_component_received_events_total"} {
 			checkMetric(oc, promToken, metric, 3)
@@ -519,7 +519,7 @@ var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
 		o.Expect(err).NotTo(o.HaveOccurred())
 		for _, svc := range svcs.Items {
 			if !strings.Contains(svc.Name, "grpc") && !strings.Contains(svc.Name, "ring") {
-				checkMetric(oc, promToken, "{job=\""+svc.Name+"\"}", 3)
+				checkMetric(oc, promToken, "{job=\""+svc.Name+"\"}", 6)
 			}
 		}
 		for _, metric := range []string{"loki_boltdb_shipper_compactor_running", "loki_distributor_bytes_received_total", "loki_inflight_requests", "workqueue_work_duration_seconds_bucket{namespace=\"" + loNS + "\", job=\"loki-operator-controller-manager-metrics-service\"}", "loki_build_info", "loki_ingester_streams_created_total"} {

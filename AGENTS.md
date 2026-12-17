@@ -72,3 +72,4 @@ filePath := []string{"testdata", "logging", "external-log-stores", "rsyslog"}
 - Tests that need multiple namespaces call `oc.SetupProject()` multiple times within the `g.It` block — each call creates a new project and advances `oc.Namespace()`
 - Shared utilities live in `utils.go`, `loki_utils.go`, `elasticsearch_utils.go`, `splunk_util.go`, `aws_utils.go`, `azure_utils.go`
 - Testdata fixtures are embedded at build time; add new YAML files under `test/e2e/testdata/logging/` and run `make build`
+- When a test checks metrics (`checkMetric`), wait longer than 3 minutes (we use 6) for the first check: Prometheus can take up to ~3 minutes to pick up a new ServiceMonitor (the config-reloader sidecar polls every 3 minutes)
