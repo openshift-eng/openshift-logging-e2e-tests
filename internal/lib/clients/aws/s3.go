@@ -3,7 +3,6 @@ package aws
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -23,28 +22,29 @@ import (
 	"github.com/openshift/openshift-logging-e2e-tests/internal/lib/random"
 )
 
-// minioStorageRequested reports whether LOGGING_TEST_STORAGE=minio asks for the MinIO of the cluster as the
-// object storage, whatever the platform is.
-func minioStorageRequested() bool {
-	return os.Getenv("LOGGING_TEST_STORAGE") == "minio"
-}
+const (
+	listBucketsTries = 18
+	listBucketsDelay = 10 * time.Second
+)
 
 func CreateS3Bucket(client *s3.Client, bucketName, region string) error {
 	// check if the bucket exists or not
 	// if exists, clear all the objects in the bucket
 	// if not, create the bucket
 	exist := false
-	// The route of a MinIO that was just deployed can answer 503 (the HTML page of the router) for a while after
-	// its pod is ready, so the first calls are retried. Other storage is not warming up, so its error is final.
 	var buckets *s3.ListBucketsOutput
 	var err error
-	for i := 1; i <= 18; i++ {
+	// ListBuckets is retried for all storage. For example, the route of a MinIO that was just deployed can answer
+	// 503 (the HTML page of the router) for a while after its pod is ready.
+	for i := 1; i <= listBucketsTries; i++ {
 		buckets, err = client.ListBuckets(context.TODO(), &s3.ListBucketsInput{})
-		if err == nil || !minioStorageRequested() {
+		if err == nil {
 			break
 		}
-		e2e.Logf("ListBuckets failed (try %d/18): %v", i, err)
-		time.Sleep(10 * time.Second)
+		e2e.Logf("ListBuckets failed (try %d/%d): %v", i, listBucketsTries, err)
+		if i < listBucketsTries {
+			time.Sleep(listBucketsDelay)
+		}
 	}
 	o.Expect(err).NotTo(o.HaveOccurred())
 	for _, bu := range buckets.Buckets {
