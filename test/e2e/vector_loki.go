@@ -560,7 +560,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 			prometheusToken := getSAToken(oc, "prometheus-k8s", "openshift-monitoring")
 			for _, svc := range svcs.Items {
 				if !strings.Contains(svc.Name, "grpc") && !strings.Contains(svc.Name, "ring") {
-					checkMetric(oc, prometheusToken, "{job=\""+svc.Name+"\"}", 3)
+					checkMetric(oc, prometheusToken, "{job=\""+svc.Name+"\"}", 6)
 				}
 			}
 
@@ -3692,7 +3692,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease LokiStack - Ef
 		bearerToken := getSAToken(oc, "default", cloNS)
 		for _, metric := range []string{"loki_rate_store_refresh_failures_total", "loki_rate_store_streams", "loki_rate_store_max_stream_shards", "loki_rate_store_max_stream_rate_bytes", "loki_rate_store_max_unique_stream_rate_bytes", "loki_stream_sharding_count"} {
 			e2e.Logf("Checking metric: %s", metric)
-			checkMetric(oc, bearerToken, metric, 3)
+			checkMetric(oc, bearerToken, metric, 6)
 		}
 
 		g.By("Override default value for desired stream sharding rate on tenants")

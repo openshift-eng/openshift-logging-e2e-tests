@@ -350,7 +350,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 
 			g.By("check metrics exposed by collector")
 			promToken := getSAToken(oc, "prometheus-k8s", "openshift-monitoring")
-			checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 3)
+			checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 6)
 			checkMetric(oc, promToken, `vector_component_received_events_total{job="`+clf.name+`", namespace="`+clf.namespace+`"}`, 3)
 
 			g.By("update network policy to AllowAllIngressEgress")

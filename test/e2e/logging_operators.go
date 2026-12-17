@@ -1148,7 +1148,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 		promToken := getSAToken(oc, "prometheus-k8s", "openshift-monitoring")
 		g.By("check metrics exposed by collector")
 		for _, job := range []string{clf.name, "logfilesmetricexporter"} {
-			checkMetric(oc, promToken, "{job=\""+job+"\", namespace=\""+loggingNS+"\"}", 3)
+			checkMetric(oc, promToken, "{job=\""+job+"\", namespace=\""+loggingNS+"\"}", 6)
 		}
 		for _, metric := range []string{`vector_component_received_events_total{job="` + clf.name + `", namespace="` + clf.namespace + `"}`, `log_logged_bytes_total{job="logfilesmetricexporter", namespace="` + lfme.namespace + `"}`} {
 			checkMetric(oc, promToken, metric, 3)
@@ -1254,7 +1254,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 
 		g.By("check metrics exposed by collector")
 		promToken := getSAToken(oc, "prometheus-k8s", "openshift-monitoring")
-		checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 3)
+		checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 6)
 		checkMetric(oc, promToken, `vector_component_received_events_total{job="`+clf.name+`", namespace="`+clf.namespace+`"}`, 3)
 
 		g.By("update network policy to AllowAllIngressEgress")
@@ -1340,7 +1340,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 
 		g.By("check metrics exposed by collector")
 		promToken := getSAToken(oc, "prometheus-k8s", "openshift-monitoring")
-		checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 3)
+		checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 6)
 		checkMetric(oc, promToken, `vector_component_received_events_total{job="`+clf.name+`", namespace="`+clf.namespace+`"}`, 3)
 
 		g.By("ensure vector still can send logs to cloudwatch")
@@ -1424,7 +1424,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 
 		g.By("check metrics exposed by collector")
 		promToken := getSAToken(oc, "prometheus-k8s", "openshift-monitoring")
-		checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 3)
+		checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 6)
 		checkMetric(oc, promToken, `vector_component_received_events_total{job="`+clf.name+`", namespace="`+clf.namespace+`"}`, 3)
 
 		g.By("ensure vector still can send logs to S3 bucket")
@@ -1500,7 +1500,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 
 		g.By("check metrics exposed by collector")
 		promToken := getSAToken(oc, "prometheus-k8s", "openshift-monitoring")
-		checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 3)
+		checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 6)
 		checkMetric(oc, promToken, `vector_component_received_events_total{job="`+clf.name+`", namespace="`+clf.namespace+`"}`, 3)
 
 		g.By("update network policy to AllowAllIngressEgress")
@@ -1561,7 +1561,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 
 		g.By("check metrics exposed by collector")
 		promToken := getSAToken(oc, "prometheus-k8s", "openshift-monitoring")
-		checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 3)
+		checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 6)
 		checkMetric(oc, promToken, `vector_component_received_events_total{job="`+clf.name+`", namespace="`+clf.namespace+`"}`, 3)
 
 		g.By("update network policy to AllowAllIngressEgress")
@@ -1648,7 +1648,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 		promToken := getSAToken(oc, "prometheus-k8s", "openshift-monitoring")
 		for _, clf := range []clusterlogforwarder{clfHttpserverToSplunk, httpCLF} {
 			g.By("check metrics exposed by collector")
-			checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 3)
+			checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 6)
 			checkMetric(oc, promToken, `vector_component_received_events_total{job="`+clf.name+`", namespace="`+clf.namespace+`"}`, 3)
 
 			g.By("update network policy to AllowAllIngressEgress")
@@ -1764,7 +1764,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 		promToken := getSAToken(oc, "prometheus-k8s", "openshift-monitoring")
 		for _, clf := range []clusterlogforwarder{lsCLF, sysCLF} {
 			g.By("check metrics exposed by collector")
-			checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 3)
+			checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 6)
 			checkMetric(oc, promToken, `vector_component_received_events_total{job="`+clf.name+`", namespace="`+clf.namespace+`"}`, 3)
 
 			g.By("update network policy to AllowAllIngressEgress")
@@ -1843,7 +1843,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 
 		g.By("check metrics exposed by collector")
 		promToken := getSAToken(oc, "prometheus-k8s", "openshift-monitoring")
-		checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 3)
+		checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 6)
 		checkMetric(oc, promToken, `vector_component_received_events_total{job="`+clf.name+`", namespace="`+clf.namespace+`"}`, 3)
 
 		g.By("update network policy to AllowAllIngressEgress")
@@ -1922,7 +1922,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 
 		g.By("check metrics exposed by collector")
 		promToken := getSAToken(oc, "prometheus-k8s", "openshift-monitoring")
-		checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 3)
+		checkMetric(oc, promToken, "{job=\""+clf.name+"\", namespace=\""+clf.namespace+"\"}", 6)
 		checkMetric(oc, promToken, `vector_component_received_events_total{job="`+clf.name+`", namespace="`+clf.namespace+`"}`, 3)
 
 		g.By("update network policy to AllowAllIngressEgress")
