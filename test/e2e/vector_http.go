@@ -26,15 +26,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 	g.Context("Log Forward to Http", func() {
 		g.BeforeEach(func() {
 			loggingBaseDir = testdata.FixturePath("logging")
-			g.By("deploy CLO")
-			CLO := SubscriptionObjects{
-				OperatorName:  "cluster-logging-operator",
-				Namespace:     cloNS,
-				PackageName:   "cluster-logging",
-				Subscription:  filepath.Join(loggingBaseDir, "subscription", "sub-template.yaml"),
-				OperatorGroup: filepath.Join(loggingBaseDir, "subscription", "allnamespace-og.yaml"),
-			}
-			CLO.SubscribeOperator(oc)
+			DeployClusterLoggingOperator(oc)
 		})
 
 		// author anli@redhat.com

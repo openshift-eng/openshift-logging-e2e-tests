@@ -31,6 +31,8 @@ const (
 	// Collector Feature Labels
 
 	FilterDrop = "filter:drop"
+
+	OutputSplunk = "output:splunk"
 )
 
 // BracketTags maps each bracket tag to the ginkgo label that must accompany

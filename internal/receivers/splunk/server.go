@@ -27,6 +27,31 @@ import (
 	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
 )
 
+// SplunkPodServer is a splunk server deployed as a pod on Openshift
+type SplunkPodServer struct {
+	Name          string // The splunk name, default: splunk-s1-standalone
+	Namespace     string // The namespace where splunk is deployed in, default: splunk-aosqe
+	AuthType      string // http(insecure http),tls_clientauth,tls_serveronly. Note: when authType==http, you can still access splunk via https://${splunk_route}
+	Version       string // The splunk version: 8.2 or 9.0, default: 9.0
+	HecToken      string // hec_token
+	AdminUser     string // admin user
+	AdminPassword string // admin Password
+	ServiceName   string // http service name
+	HecRoute      string // hec route
+	WebRoute      string // web route
+	SplunkdRoute  string // splunkd route
+	CaFile        string // The ca File
+	KeyFile       string // The Key File
+	CertFile      string // The cert File
+	Passphrase    string // The passphase
+}
+
+const (
+	AuthType              = "http"
+	AuthTypeTlsServerOnly = "tls_serveronly"
+	AuthTypeTlsClientAuth = "tls_clientauth"
+)
+
 func (s *SplunkPodServer) CheckLogs(query string) bool {
 	e2e.Logf("Splunk query: %s", query)
 	err := wait.PollUntilContextTimeout(context.Background(), 30*time.Second, 180*time.Second, true, func(context.Context) (done bool, err error) {
@@ -151,32 +176,57 @@ func (s *SplunkPodServer) RequestSearchTask(query string) (string, error) {
 	return resmap.Sid, nil
 }
 
-// Set the default values to the SplunkPodServer Object
-func (s *SplunkPodServer) Init() {
+// NewServer creates a new SplunkPodServer deployed as a pod on OpenShift.
+// The init funcs run first and may set any field; then defaults are applied
+// for anything left unset (auth type http, version 9.0) and the credentials
+// and service name are generated.
+func NewServer(namespace, name string, inits ...func(server *SplunkPodServer)) *SplunkPodServer {
+	s := &SplunkPodServer{
+		Name:      name,
+		Namespace: namespace,
+	}
+	for _, init := range inits {
+		init(s)
+	}
+	if s.Name == "" {
+		s.Name = "splunk-default"
+	}
+	// authType must be one of "http|tls_clientauth|tls_serveronly"
+	// Note: when authType==http, you can still access splunk via https://${splunk_route}
+	if s.AuthType == "" {
+		s.AuthType = AuthType
+	}
+	if s.Version == "" {
+		s.Version = "9.0"
+	}
 	s.AdminUser = "admin"
 	s.AdminPassword = random.String()
 	s.HecToken = uuid.New().String()
 	// https://idelta.co.uk/generate-hec-tokens-with-python/,https://docs.splunk.com/Documentation/SplunkCloud/9.0.2209/Security/Passwordbestpracticesforadministrators
 	s.ServiceName = s.Name + "-0"
-	s.ServiceURL = s.ServiceName + "." + s.Namespace + ".svc"
-	if s.Name == "" {
-		s.Name = "splunk-default"
-	}
-	// authType must be one of "http|tls_serveronly|tls_mutual"
-	// Note: when authType==http, you can still access splunk via https://${splunk_route}
-	if s.AuthType == "" {
-		s.AuthType = "http"
-	}
-	if s.Version == "" {
-		s.Version = "9.0"
-	}
 
 	// Exit if anyone of caFile, keyFile,CertFile is null
-	if s.AuthType == "tls_clientauth" || s.AuthType == "tls_serveronly" {
+	if s.AuthType == AuthTypeTlsClientAuth || s.AuthType == AuthTypeTlsServerOnly {
 		o.Expect(s.CaFile).ToNot(o.Equal(""))
 		o.Expect(s.KeyFile).ToNot(o.Equal(""))
 		o.Expect(s.CertFile).ToNot(o.Equal(""))
 	}
+	return s
+}
+
+// ServiceHost returns the DNS host of the HEC service, e.g. splunk-0.splunk-aosqe.svc
+func (s *SplunkPodServer) ServiceHost() string {
+	return s.ServiceName + "." + s.Namespace + ".svc"
+}
+
+// ServiceURL returns the endpoint of the HEC service; http for the insecure
+// auth type, https for the tls auth types
+func (s *SplunkPodServer) ServiceURL() string {
+	scheme := "https"
+	if s.AuthType == AuthType {
+		scheme = "http"
+	}
+	return fmt.Sprintf("%s://%s:8088", scheme, s.ServiceHost())
 }
 
 func (s *SplunkPodServer) Deploy(oc *exutil.CLI) {
@@ -393,31 +443,4 @@ func (s *SplunkPodServer) CreateIndexes(oc *exutil.CLI, indexes ...string) error
 		}
 	}
 	return nil
-}
-
-// Create the secret which is used in CLF
-func (toSp *ToSplunkSecret) Create(oc *exutil.CLI) {
-	secretArgs := []string{"secret", "generic", toSp.Name, "-n", toSp.Namespace}
-
-	if toSp.HecToken != "" {
-		secretArgs = append(secretArgs, "--from-literal=hecToken="+toSp.HecToken)
-	}
-	if toSp.CaFile != "" {
-		secretArgs = append(secretArgs, "--from-file=ca-bundle.crt="+toSp.CaFile)
-	}
-	if toSp.KeyFile != "" {
-		secretArgs = append(secretArgs, "--from-file=tls.key="+toSp.KeyFile)
-	}
-	if toSp.CertFile != "" {
-		secretArgs = append(secretArgs, "--from-file=tls.crt="+toSp.CertFile)
-	}
-	if toSp.Passphrase != "" {
-		secretArgs = append(secretArgs, "--from-literal=passphrase="+toSp.Passphrase)
-	}
-	err := oc.AsAdmin().WithoutNamespace().Run("create").Args(secretArgs...).Execute()
-	o.Expect(err).NotTo(o.HaveOccurred())
-}
-
-func (toSp *ToSplunkSecret) Delete(oc *exutil.CLI) {
-	_ = types.NewResource("secret", toSp.Name, toSp.Namespace).Clear(oc)
 }
