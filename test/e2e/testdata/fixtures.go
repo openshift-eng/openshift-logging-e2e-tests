@@ -38,6 +38,12 @@ func FixturePath(elem ...string) string {
 	return filepath.Join(fixtureDir, filepath.FromSlash(rel))
 }
 
+// PathLogging returns the on-disk path of the embedded "logging" fixture
+// directory, the root of all logging test fixtures.
+func PathLogging() string {
+	return FixturePath("logging")
+}
+
 func extractFixtures() {
 	dir, err := os.MkdirTemp("", "testdata-fixtures-")
 	if err != nil {

@@ -254,40 +254,13 @@ var (
 // if template is not specified, then run command `oc patch clusterlogforwarder/${clf.name} -p patches`
 // if use patch, should add `--type=` in the end of patches
 func (clf *clusterlogforwarder) update(oc *exutil.CLI, template string, patches ...string) {
-	var err error
-	if template != "" {
-		//parameters := []string{"-f", template, "--ignore-unknown-parameters=true", "-p", "NAME=" + clf.name, "NAMESPACE=" + clf.Namespace}
-		parameters := []string{"-n", clf.namespace, "-f", template, "-p", "NAME=" + clf.name, "NAMESPACE=" + clf.namespace}
-		if clf.secretName != "" {
-			parameters = append(parameters, "SECRET_NAME="+clf.secretName)
-		}
-		parameters = append(parameters, "SERVICE_ACCOUNT_NAME="+clf.serviceAccountName)
-
-		if len(patches) > 0 {
-			parameters = append(parameters, patches...)
-		}
-		file, processErr := processTemplate(oc, parameters...)
-		defer os.Remove(file)
-		if processErr != nil {
-			e2e.Failf("error processing file: %v", processErr)
-		}
-		err = oc.AsAdmin().WithoutNamespace().Run("apply").Args("-f", file, "-n", clf.namespace).Execute()
-	} else {
-		parameters := []string{"clusterlogforwarders.observability.openshift.io/" + clf.name, "-n", clf.namespace, "-p"}
-		parameters = append(parameters, patches...)
-		err = oc.AsAdmin().WithoutNamespace().Run("patch").Args(parameters...).Execute()
-	}
-	if err != nil {
-		e2e.Failf("error updating clusterlogforwarder: %v", err)
-	}
+	clf.toObservability(oc).Update(template, patches...)
 }
 
 // patch existing clusterlogforwarder CR and return the output,
 // return patch_output and error
 func (clf *clusterlogforwarder) patch(oc *exutil.CLI, patch_string string) (string, error) {
-	parameters := []string{"clusterlogforwarders.observability.openshift.io/" + clf.name, "-n", clf.namespace, "-p"}
-	parameters = append(parameters, patch_string, "--type=json")
-	return oc.AsAdmin().WithoutNamespace().Run("patch").Args(parameters...).Output()
+	return clf.toObservability(oc).Patch(patch_string)
 }
 
 // delete the clusterlogforwarder CR

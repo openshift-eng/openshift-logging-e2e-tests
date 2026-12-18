@@ -1480,14 +1480,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 		}
 		clfNS := oc.Namespace()
 		g.By("Deploy splunk server")
-		// define splunk deployment
-		sp := splunk.SplunkPodServer{
-			Namespace: clfNS,
-			Name:      "splunk-http",
-			AuthType:  "http",
-			Version:   "9.0",
-		}
-		sp.Init()
+		sp := splunk.NewServer(clfNS, "splunk-http")
 		defer sp.Destroy(oc)
 		sp.Deploy(oc)
 
@@ -1513,7 +1506,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 			enableMonitoring:          true,
 		}
 		defer clfHttpserverToSplunk.delete(oc)
-		clfHttpserverToSplunk.create(oc, "URL=http://"+sp.ServiceURL+":8088", `COLLECTOR={"networkPolicy": {"ruleSet": "RestrictIngressEgress"}}`)
+		clfHttpserverToSplunk.create(oc, "URL="+sp.ServiceURL(), `COLLECTOR={"networkPolicy": {"ruleSet": "RestrictIngressEgress"}}`)
 		clfHttpserverToSplunk.checkNetworkPolicy(oc)
 		o.Expect(clfHttpserverToSplunk.validateNetworkPolicy(oc, "RestrictIngressEgress", []Port{{Port: "8088", Protocol: "TCP"}}, []Port{{Port: "8081", Protocol: "TCP"}, {Port: "8082", Protocol: "TCP"}, {Port: "8083", Protocol: "TCP"}})).NotTo(o.HaveOccurred())
 

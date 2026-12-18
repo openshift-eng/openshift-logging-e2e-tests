@@ -2,37 +2,6 @@ package splunk
 
 import "encoding/xml"
 
-// The SplunkPodServer search which deploy on same Openshift Server
-type SplunkPodServer struct {
-	Name          string // The splunk name, default: splunk-s1-standalone
-	Namespace     string // The namespace where splunk is deployed in, default: splunk-aosqe
-	AuthType      string // http(insecure http),tls_mutual,tls_serveronly. Note: when authType==http, you can still access splunk via https://${splunk_route}
-	Version       string // The splunk version: 8.2 or 9.0, default: 9.0
-	HecToken      string // hec_token
-	AdminUser     string // admin user
-	AdminPassword string // admin Password
-	ServiceName   string // http service name
-	ServiceURL    string // http service URL
-	HecRoute      string // hec route
-	WebRoute      string // web route
-	SplunkdRoute  string // splunkd route
-	CaFile        string // The ca File
-	KeyFile       string // The Key File
-	CertFile      string // The cert File
-	Passphrase    string // The passphase
-}
-
-// The secret used in CLF to splunk server
-type ToSplunkSecret struct {
-	Name       string // The secret name
-	Namespace  string // The namespace where secret will be created
-	HecToken   string // The Splunk hec_token
-	CaFile     string // The collector ca_file
-	KeyFile    string // The collector Key File
-	CertFile   string // The collector cert File
-	Passphrase string // The passphase for the collect key
-}
-
 // The splunk response  for a search request.  It includes batch id which can be used to fetch log records
 type SplunkSearchResp struct {
 	XMLName xml.Name `xml:"response"`

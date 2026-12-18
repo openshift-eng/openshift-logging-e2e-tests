@@ -4,7 +4,10 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 
+	"github.com/openshift/openshift-logging-e2e-tests/internal/lib/random"
+	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
 	exutil "github.com/openshift/origin/test/extended/util"
 	"github.com/openshift/origin/test/extended/util/compat_otp"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -32,16 +35,43 @@ type ClusterLogForwarder struct {
 	SecretName                string // optional, if it's specified, when creating CLF, the parameter `"SECRET_NAME="+clf.secretName` will be added automatically
 	WaitForPodReady           bool   // optional, if true, will check daemonset stats
 	Oc                        *exutil.CLI
+	templateParameters        []string
 	types.Resource
 }
 
 func NewClusterLogForwarder(oc *exutil.CLI, name, namespace string, inits ...func(*ClusterLogForwarder)) *ClusterLogForwarder {
 	clf := &ClusterLogForwarder{
-		Oc:       oc,
-		Resource: *types.NewResource(ApiGroupClusterLogForwarder, name, namespace),
+		Oc:                 oc,
+		Resource:           *types.NewResource(ApiGroupClusterLogForwarder, name, namespace),
+		ServiceAccountName: random.StringWithPrefix("clf-"),
+		WaitForPodReady:    true,
+		templateParameters: []string{},
 	}
 	for _, f := range inits {
 		f(clf)
+	}
+	return clf
+}
+
+func (clf *ClusterLogForwarder) CollectFromAuditLogs() *ClusterLogForwarder {
+	clf.CollectAuditLogs = true
+	return clf
+}
+
+func (clf *ClusterLogForwarder) CollectFromInfrastructureLogs() *ClusterLogForwarder {
+	clf.CollectInfrastructureLogs = true
+	return clf
+}
+
+func (clf *ClusterLogForwarder) CollectFromApplicationLogs() *ClusterLogForwarder {
+	clf.CollectApplicationLogs = true
+	return clf
+}
+
+func (clf *ClusterLogForwarder) ToSplunk(variant string, parameters ...TemplateParameter) *ClusterLogForwarder {
+	clf.TemplateFile = filepath.Join(testdata.PathLogging(), "observability.openshift.io_clusterlogforwarder", variant)
+	for _, p := range parameters {
+		clf.templateParameters = append(clf.templateParameters, p.String())
 	}
 	return clf
 }
@@ -73,6 +103,10 @@ func (clf *ClusterLogForwarder) Create(optionalParameters ...string) {
 		parameters = append(parameters, optionalParameters...)
 	}
 
+	if len(clf.templateParameters) > 0 {
+		parameters = append(parameters, clf.templateParameters...)
+	}
+
 	file, processErr := openshift.ProcessTemplate(oc, parameters...)
 	defer os.Remove(file)
 	if processErr != nil {
@@ -90,6 +124,46 @@ func (clf *ClusterLogForwarder) Create(optionalParameters ...string) {
 
 func (clf *ClusterLogForwarder) WaitForCollectorPodsReady() {
 	daemonset.WaitForPodsToBeReady(clf.Oc, clf.Namespace, clf.Name)
+}
+
+// Update existing ClusterLogForwarder CR.
+// If template is specified, then run command `oc process -f template -p patches | oc apply -f -`;
+// otherwise run command `oc patch clusterlogforwarder/${clf.Name} -p patches`.
+// When patching, add `--type=` at the end of patches.
+func (clf *ClusterLogForwarder) Update(template string, patches ...string) {
+	oc := clf.Oc
+	var err error
+	if template != "" {
+		parameters := []string{"-n", clf.Namespace, "-f", template, "-p", "NAME=" + clf.Name, "NAMESPACE=" + clf.Namespace}
+		if clf.SecretName != "" {
+			parameters = append(parameters, "SECRET_NAME="+clf.SecretName)
+		}
+		parameters = append(parameters, "SERVICE_ACCOUNT_NAME="+clf.ServiceAccountName)
+
+		if len(patches) > 0 {
+			parameters = append(parameters, patches...)
+		}
+		file, processErr := openshift.ProcessTemplate(oc, parameters...)
+		defer os.Remove(file)
+		if processErr != nil {
+			e2e.Failf("error processing file: %v", processErr)
+		}
+		err = oc.AsAdmin().WithoutNamespace().Run("apply").Args("-f", file, "-n", clf.Namespace).Execute()
+	} else {
+		parameters := []string{"clusterlogforwarders.observability.openshift.io/" + clf.Name, "-n", clf.Namespace, "-p"}
+		parameters = append(parameters, patches...)
+		err = oc.AsAdmin().WithoutNamespace().Run("patch").Args(parameters...).Execute()
+	}
+	if err != nil {
+		e2e.Failf("error updating clusterlogforwarder: %v", err)
+	}
+}
+
+// Patch existing ClusterLogForwarder CR and return the output
+func (clf *ClusterLogForwarder) Patch(patchString string) (string, error) {
+	parameters := []string{"clusterlogforwarders.observability.openshift.io/" + clf.Name, "-n", clf.Namespace, "-p"}
+	parameters = append(parameters, patchString, "--type=json")
+	return clf.Oc.AsAdmin().WithoutNamespace().Run("patch").Args(parameters...).Output()
 }
 
 // CreateServiceAccount creates the serviceaccount and add the required clusterroles to the serviceaccount
