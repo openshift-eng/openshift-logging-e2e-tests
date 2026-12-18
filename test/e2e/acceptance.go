@@ -22,7 +22,7 @@ import (
 	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
 )
 
-var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
+var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", g.Label(labels.SuiteAcceptance), func() {
 	defer g.GinkgoRecover()
 	var (
 		oc             = exutil.NewCLIWithoutNamespace("log-accept")
@@ -58,7 +58,7 @@ var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
 
 	// author qitang@redhat.com
 	// port=no - 64.8% pass rate (253 runs last 60 days)
-	g.It("Author:qitang-Critical-74397-[InterOps] Forward logs to LokiStack.[Slow][Serial][PreMerge][CLO][LokiOperator]", g.Label(labels.GatePreMerge, labels.ComponentCLO, labels.ComponentLokiOperator, labels.ScopeInterop, labels.ExecSerial, labels.ExecSlow), func() {
+	g.It("Author:qitang-Critical-74397-[InterOps] Forward logs to LokiStack.[Slow][Serial][PreMerge][CLO][LokiOperator]", g.Label(labels.Case(74397), labels.GatePreMerge, labels.ComponentCLO, labels.ComponentLokiOperator, labels.ScopeInterop, labels.ExecSerial, labels.ExecSlow), func() {
 		g.By("deploy LO")
 		LO.SubscribeOperator(oc)
 		s := getStorageType(oc)
@@ -196,7 +196,7 @@ var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
 	})
 
 	// port=no - 69.1% pass rate (687 runs last 60 days)
-	g.It("Author:qitang-ConnectedOnly-Critical-74926-[InterOps] Forward logs to Cloudwatch.[PreMerge][CLO]", g.Label(labels.GatePreMerge, labels.ComponentCLO, labels.ScopeInterop), func() {
+	g.It("Author:qitang-ConnectedOnly-Critical-74926-[InterOps] Forward logs to Cloudwatch.[PreMerge][CLO]", g.Label(labels.Case(74926), labels.GatePreMerge, labels.ComponentCLO, labels.ScopeInterop), func() {
 		clfNS := oc.Namespace()
 		cw := aws.CloudwatchSpec{
 			CollectorSAName: "cloudwatch-" + getRandomString(),
@@ -266,7 +266,7 @@ var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
 
 	// author qitang@redhat.com
 	// port=yes - 99.1% pass rate (687 runs last 60 days)
-	g.It("Author:qitang-ConnectedOnly-Critical-74924-Forward logs to GCL[CLO]", g.Label(labels.ComponentCLO), func() {
+	g.It("Author:qitang-ConnectedOnly-Critical-74924-Forward logs to GCL[CLO]", g.Label(labels.Case(74924), labels.ComponentCLO), func() {
 		projectID, err := getGCPProjectID(oc)
 		o.Expect(err).NotTo(o.HaveOccurred())
 		gcl := googleCloudLogging{
@@ -324,7 +324,7 @@ var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
 
 	// author anli@redhat.com
 	// port=maybe - 88.2% pass rate (687 runs last 60 days)
-	g.It("Author:anli-ConnectedOnly-Critical-71772-Forward logs to AZMonitor -- full options[CLO]", g.Label(labels.ComponentCLO), func() {
+	g.It("Author:anli-ConnectedOnly-Critical-71772-Forward logs to AZMonitor -- full options[CLO]", g.Label(labels.Case(71772), labels.ComponentCLO), func() {
 		platform := compat_otp.CheckPlatform(oc)
 		if platform == "azure" && compat_otp.IsWorkloadIdentityCluster(oc) {
 			g.Skip("Skip on the workload identity enabled cluster!")
@@ -396,7 +396,7 @@ var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
 	})
 
 	// port=no - 67.6% pass rate (253 runs last 60 days)
-	g.It("Author:kbharti-Critical-85642-Deploy LokiOperator with network policies enabled[Slow][Serial][CLO][LokiOperator]", g.Label(labels.ComponentCLO, labels.ComponentLokiOperator, labels.ExecSerial, labels.ExecSlow), func() {
+	g.It("Author:kbharti-Critical-85642-Deploy LokiOperator with network policies enabled[Slow][Serial][CLO][LokiOperator]", g.Label(labels.Case(85642), labels.ComponentCLO, labels.ComponentLokiOperator, labels.ExecSerial, labels.ExecSlow), func() {
 		platform := compat_otp.CheckPlatform(oc)
 		if platform != "aws" && platform != "azure" && platform != "gcp" {
 			g.Skip("This test only runs on aws, azure, or gcp platforms due to open bugs against Swift, ODF, and minIO backend storage")

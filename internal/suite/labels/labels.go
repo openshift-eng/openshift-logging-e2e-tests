@@ -1,5 +1,7 @@
 package labels
 
+import "fmt"
+
 const (
 	// Component Labels
 
@@ -28,6 +30,9 @@ const (
 	ReleaseLogging66 = "6.6"
 	ReleaseLogging67 = "6.7"
 
+	// Suite labels
+	SuiteAcceptance = "suite:acceptance"
+
 	// Collector Feature Labels
 
 	FilterDrop = "filter:drop"
@@ -52,3 +57,5 @@ var BracketTags = map[string]string{
 
 // Jira returns a label referencing a Jira issue, e.g. jira:LOG-9876.
 func Jira(key string) string { return "jira:" + key }
+
+func Case(key any) string { return fmt.Sprintf("case:%v", key) }
