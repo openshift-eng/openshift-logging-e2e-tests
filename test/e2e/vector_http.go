@@ -347,7 +347,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 				templateFile:       filepath.Join(loggingBaseDir, "observability.openshift.io_clusterlogforwarder", "httpserver-to-httpoutput.yaml"),
 				secretName:         fluentdS.secretName,
 				serviceAccountName: "clf-" + getRandomString(),
-				collectAuditLogs:   false,
+				collectAuditLogs:   true,
 				waitForPodReady:    true,
 			}
 			defer clf.delete(oc)
