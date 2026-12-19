@@ -34,7 +34,10 @@ import (
 	"github.com/openshift/openshift-logging-e2e-tests/test/e2e/testdata"
 )
 
-type AWSClientConfig = clientsaws.ClientConfig
+type (
+	AWSClientConfig = clientsaws.ClientConfig
+	s3VPCEndpoint   = clientsaws.S3VPCEndpoint
+)
 
 func getMinIOCreds(oc *exutil.CLI, ns string) AWSClientConfig {
 	dirname := "/tmp/" + oc.Namespace() + "-creds"
@@ -67,6 +70,25 @@ func createSecretForAWSS3Bucket(oc *exutil.CLI, bucketName, secretName, ns strin
 
 	endpoint := "https://s3." + cred.Region + ".amazonaws.com"
 	return oc.NotShowInfo().AsAdmin().WithoutNamespace().Run("create").Args("secret", "generic", secretName, "--from-literal=access_key_id="+cred.AccessKey, "--from-literal=access_key_secret="+cred.SecretKey, "--from-literal=region="+cred.Region, "--from-literal=bucketnames="+bucketName, "--from-literal=endpoint="+endpoint, "-n", ns).Execute()
+}
+
+// createSecretForAWSS3BucketWithVPCEndpoint creates a secret for Loki to connect to an S3 bucket via a VPC interface endpoint.
+// The vpcEndpointURL must be the full HTTPS URL of the VPC endpoint DNS name, e.g.
+// https://bucket.vpce-<id>-<rand>.s3.<region>.vpce.amazonaws.com
+func createSecretForAWSS3BucketWithVPCEndpoint(oc *exutil.CLI, bucketName, secretName, ns, vpcEndpointURL string, cred AWSClientConfig) error {
+	if len(secretName) == 0 {
+		return fmt.Errorf("secret name shouldn't be empty")
+	}
+	if len(vpcEndpointURL) == 0 {
+		return fmt.Errorf("vpcEndpointURL shouldn't be empty")
+	}
+
+	err := clientsaws.LoadAccessKeySecretKeyFromFile(context.TODO(), &cred)
+	if err != nil {
+		return fmt.Errorf("error loading aws credentials")
+	}
+
+	return oc.NotShowInfo().AsAdmin().WithoutNamespace().Run("create").Args("secret", "generic", secretName, "--from-literal=access_key_id="+cred.AccessKey, "--from-literal=access_key_secret="+cred.SecretKey, "--from-literal=region="+cred.Region, "--from-literal=bucketnames="+bucketName, "--from-literal=endpoint="+vpcEndpointURL, "-n", ns).Execute()
 }
 
 func createSecretForODFBucket(oc *exutil.CLI, bucketName, secretName, ns string) error {
@@ -539,14 +561,15 @@ func getStorageType(oc *exutil.CLI) string {
 
 // lokiStack contains the configurations of loki stack
 type lokiStack struct {
-	name          string // lokiStack name
-	namespace     string // lokiStack namespace
-	tSize         string // size
-	storageType   string // the backend storage type, currently support s3, gcs, azure, swift, ODF and minIO
-	storageSecret string // the secret name for loki to use to connect to backend storage
-	storageClass  string // storage class name
-	bucketName    string // the butcket or the container name where loki stores it's data in
-	template      string // the file used to create the loki stack
+	name           string // lokiStack name
+	namespace      string // lokiStack namespace
+	tSize          string // size
+	storageType    string // the backend storage type, currently support s3, gcs, azure, swift, ODF and minIO
+	storageSecret  string // the secret name for loki to use to connect to backend storage
+	storageClass   string // storage class name
+	bucketName     string // the butcket or the container name where loki stores it's data in
+	template       string // the file used to create the loki stack
+	customEndpoint string // optional custom S3 endpoint URL, e.g. a VPC interface endpoint
 }
 
 func (l lokiStack) setTSize(size string) lokiStack {
@@ -586,6 +609,11 @@ func (l lokiStack) prepareResourcesForLokiStack(oc *exutil.CLI) error {
 				os.Setenv("LOKI_ROLE_NAME_ON_STS", lokiIAMRoleName)
 				patchLokiOperatorWithAWSRoleArn(oc, loNS, roleArn)
 				clientsaws.CreateObjectStorageSecretOnAWSSTSCluster(oc, cred.Region, l.storageSecret, l.bucketName, l.namespace)
+			} else if l.customEndpoint != "" {
+				err = createSecretForAWSS3BucketWithVPCEndpoint(oc, l.bucketName, l.storageSecret, l.namespace, l.customEndpoint, cred)
+				if err != nil {
+					return fmt.Errorf("failed to create secret for aws s3 bucket with VPC endpoint: %w", err)
+				}
 			} else {
 				err = createSecretForAWSS3Bucket(oc, l.bucketName, l.storageSecret, l.namespace, cred)
 				if err != nil {
