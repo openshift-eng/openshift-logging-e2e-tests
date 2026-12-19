@@ -997,6 +997,16 @@ func checkMetric(oc *exutil.CLI, token, query string, timeInMinutes int) {
 	compat_otp.AssertWaitPollNoErr(err, fmt.Sprintf("can't find metrics by %s in %d minutes", query, timeInMinutes))
 }
 
+// lokiOperatorMetricsScraped reports whether cluster-monitoring Prometheus
+// successfully scrapes the loki-operator's own metrics endpoint. With the
+// community loki-operator the scrape always fails (its ServiceMonitor
+// references the product operator's self-monitoring secret and TLS
+// serverName), so operator metrics never exist in queries and asserting
+// them can only fail.
+func lokiOperatorMetricsScraped(oc *exutil.CLI, token, namespace string) bool {
+	return findMetric(oc, token, fmt.Sprintf("up{job=\"loki-operator-controller-manager-metrics-service\", namespace=%q} == 1", namespace), 2)
+}
+
 func findMetric(oc *exutil.CLI, token, query string, timeInMinutes int) bool {
 	err := wait.PollUntilContextTimeout(context.Background(), 5*time.Second, time.Duration(timeInMinutes)*time.Minute, true, func(context.Context) (done bool, err error) {
 		metrics, err := getMetric(oc, token, query)

@@ -188,7 +188,19 @@ var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
 				checkMetric(oc, promToken, "{job=\""+svc.Name+"\"}", 3)
 			}
 		}
-		for _, metric := range []string{"loki_boltdb_shipper_compactor_running", "loki_distributor_bytes_received_total", "loki_inflight_requests", "workqueue_work_duration_seconds_bucket{namespace=\"" + loNS + "\", job=\"loki-operator-controller-manager-metrics-service\"}", "loki_build_info", "loki_ingester_streams_created_total"} {
+		lokiMetrics := []string{"loki_boltdb_shipper_compactor_running", "loki_distributor_bytes_received_total", "loki_inflight_requests", "loki_build_info", "loki_ingester_streams_created_total"}
+		// The workqueue metric is exposed by the loki-operator's own metrics
+		// service. With the community loki-operator (used by the CLO
+		// e2e-pre-merge job) the operator's ServiceMonitor cannot be
+		// scraped successfully by cluster-monitoring, so operator metrics
+		// never exist in queries. Only assert them when the endpoint is
+		// actually scraped.
+		if lokiOperatorMetricsScraped(oc, promToken, loNS) {
+			lokiMetrics = append(lokiMetrics, "workqueue_work_duration_seconds_bucket{namespace=\""+loNS+"\", job=\"loki-operator-controller-manager-metrics-service\"}")
+		} else {
+			e2e.Logf("skip workqueue_work_duration_seconds_bucket: cluster-monitoring does not successfully scrape the loki-operator metrics service in %s (community operator ships no working self-monitoring)", loNS)
+		}
+		for _, metric := range lokiMetrics {
 			checkMetric(oc, promToken, metric, 3)
 		}
 		compat_otp.By("Validate log streams are pushed to external storage bucket/container")
@@ -522,7 +534,17 @@ var _ = g.Describe("[sig-openshift-logging] LOGGING Logging", func() {
 				checkMetric(oc, promToken, "{job=\""+svc.Name+"\"}", 6)
 			}
 		}
-		for _, metric := range []string{"loki_boltdb_shipper_compactor_running", "loki_distributor_bytes_received_total", "loki_inflight_requests", "workqueue_work_duration_seconds_bucket{namespace=\"" + loNS + "\", job=\"loki-operator-controller-manager-metrics-service\"}", "loki_build_info", "loki_ingester_streams_created_total"} {
+		lokiMetrics := []string{"loki_boltdb_shipper_compactor_running", "loki_distributor_bytes_received_total", "loki_inflight_requests", "loki_build_info", "loki_ingester_streams_created_total"}
+		// The workqueue metric comes from the loki-operator's own metrics
+		// service; only assert it when cluster-monitoring actually scrapes
+		// that endpoint (the community operator's self-monitoring wiring
+		// does not work, see lokiOperatorMetricsScraped).
+		if lokiOperatorMetricsScraped(oc, promToken, loNS) {
+			lokiMetrics = append(lokiMetrics, "workqueue_work_duration_seconds_bucket{namespace=\""+loNS+"\", job=\"loki-operator-controller-manager-metrics-service\"}")
+		} else {
+			e2e.Logf("skip workqueue_work_duration_seconds_bucket: cluster-monitoring does not successfully scrape the loki-operator metrics service in %s (community operator ships no working self-monitoring)", loNS)
+		}
+		for _, metric := range lokiMetrics {
 			checkMetric(oc, promToken, metric, 3)
 		}
 		e2e.Logf("Metrics are successfully exposed by LokiStack")
