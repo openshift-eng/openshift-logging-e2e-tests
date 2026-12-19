@@ -79,6 +79,11 @@ func (r *Resource) WaitForResourceToAppear(oc *exutil.CLI) {
 
 // Clear delete the objects in the cluster
 func (r *Resource) Clear(oc *exutil.CLI) error {
+	return r.Delete(oc)
+}
+
+// Delete removes a resource from the cluster
+func (r *Resource) Delete(oc *exutil.CLI) error {
 	msg, err := oc.AsAdmin().WithoutNamespace().Run("delete").Args("-n", r.Namespace, r.Kind, r.Name).Output()
 	if err != nil {
 		errstring := fmt.Sprintf("%v", msg)

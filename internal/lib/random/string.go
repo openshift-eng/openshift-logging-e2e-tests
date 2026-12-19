@@ -15,3 +15,8 @@ func String() string {
 	}
 	return string(buffer)
 }
+
+// StringWithPrefix returns the prefix with a random string appended
+func StringWithPrefix(prefix string) string {
+	return prefix + String()
+}
