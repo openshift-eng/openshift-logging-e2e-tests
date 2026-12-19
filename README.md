@@ -126,6 +126,12 @@ make list-labels GREP=jira
 The target compiles the scanner tool under `internal/tools/` (via `make tools`) and resolves label constants such as
 `labels.ComponentCLO` and helpers such as `labels.Jira("LOG-9876")` to their final values.
 
+To list the tests matching a set of labels (all must match, AND semantics) without running them:
+
+```bash
+make list-tests-by-label LABELS="component:clo exec:slow"
+```
+
 To run all tests matching a set of labels (all must match, AND semantics):
 
 ```bash

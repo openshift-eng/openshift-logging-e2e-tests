@@ -158,6 +158,24 @@ run-labels: tools build ## Run all tests matching labels (set LABELS="<l1> <l2>.
 		$(call run_tests,"$$NAME") || exit 1; \
 	done
 
+# Usage: make list-tests-by-label LABELS="<label or space-separated labels>"
+# Example: make list-tests-by-label LABELS="LOG-9876"
+#          make list-tests-by-label LABELS="component:clo exec:slow"
+# All given labels must match a test (AND semantics).
+# KUBECONFIG=/dev/null satisfies the origin compat_otp init() for the list
+# step; listing never contacts a cluster.
+.PHONY: list-tests-by-label
+list-tests-by-label: tools build ## List tests matching labels (set LABELS="<l1> <l2>...").
+	@if [ -z "$(LABELS)" ]; then \
+		echo "❌ Set LABELS=<label or space-separated labels>, e.g. make list-tests-by-label LABELS=\"CLO Slow\""; exit 1; \
+	fi; \
+	NAMES=$$(KUBECONFIG=/dev/null $(BINARY) list -o json 2>/dev/null | bin/list-labels -names "$(LABELS)"); \
+	if [ -z "$$NAMES" ]; then \
+		echo "❌ No tests match labels: $(LABELS)"; \
+		echo "Hint: make list-labels to see available labels"; exit 1; \
+	fi; \
+	echo "Tests matching labels [$(LABELS)]:"; echo "$$NAMES" | sed 's/^/  /'
+
 # Usage: make list-labels [GREP="<substring>"]
 # Lists ginkgo labels in use across all tests (static AST scan, no test run),
 # optionally filtered. Resolves label constants and helpers from internal/suite/labels.
