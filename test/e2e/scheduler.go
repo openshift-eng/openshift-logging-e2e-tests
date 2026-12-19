@@ -209,7 +209,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease scheduler", fu
 			templateFile:              filepath.Join(loggingBaseDir, "observability.openshift.io_clusterlogforwarder", "affinity-81397.yaml"),
 			waitForPodReady:           false,
 			collectApplicationLogs:    false,
-			collectAuditLogs:          false,
+			collectAuditLogs:          true,
 			collectInfrastructureLogs: false,
 			serviceAccountName:        "test-clf-" + getRandomString(),
 		}

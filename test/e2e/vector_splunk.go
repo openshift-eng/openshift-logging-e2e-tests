@@ -755,7 +755,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease", func() {
 				secretName:                clfSecret.Name,
 				serviceAccountName:        "clf-" + getRandomString(),
 				waitForPodReady:           true,
-				collectAuditLogs:          false,
+				collectAuditLogs:          true,
 				collectApplicationLogs:    false,
 				collectInfrastructureLogs: false,
 			}

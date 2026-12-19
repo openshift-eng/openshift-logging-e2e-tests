@@ -1507,7 +1507,7 @@ var _ = g.Describe("[sig-openshift-logging] Logging NonPreRelease NetworkPolicy"
 			secretName:                clfSecret.Name,
 			serviceAccountName:        "clf-" + getRandomString(),
 			waitForPodReady:           true,
-			collectAuditLogs:          false,
+			collectAuditLogs:          true,
 			collectApplicationLogs:    false,
 			collectInfrastructureLogs: false,
 			enableMonitoring:          true,
